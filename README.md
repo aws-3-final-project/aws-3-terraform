@@ -22,11 +22,13 @@ AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 Gi
 
 ## 브랜치 규칙
 
-형식: `<타입>/<작업-내용>` (영어 소문자, 단어는 `-`로 연결)
+- 기능 작업: `feature/<팀원명>` (예: `feature/jung-g`)
+- 그 외 작업: `<타입>/<작업-내용>`
+- 영어 소문자를 쓰고 단어는 `-`로 연결합니다.
 
 | 타입 | 용도 | 예시 |
 |---|---|---|
-| `feature` | 리소스·기능 추가 | `feature/vpc` |
+| `feature` | 팀원별 리소스·기능 추가 | `feature/jung-g` |
 | `fix` | 오류 수정 | `fix/sg-ingress-rule` |
 | `refactor` | 동작 변화 없는 구조 변경 | `refactor/network-module` |
 | `docs` | 문서 | `docs/readme` |
@@ -34,18 +36,29 @@ AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 Gi
 | `test` | 테스트 | `test/first-pr` |
 
 - 항상 **최신 main**에서 만듭니다.
-- 브랜치 하나에 작업 하나만 담고, 머지한 브랜치는 삭제합니다.
+- 자기 이름의 `feature` 브랜치에만 push합니다.
+- PR 하나에 작업 하나만 담습니다. 머지한 브랜치는 삭제하고, 다음 작업은 최신 main에서 같은 이름으로 다시 만듭니다.
+- `feature/jung-g/vpc`처럼 하위 이름을 붙이지 않습니다. (`feature/jung-g`와 함께 존재할 수 없음)
 - 한글, 공백, 대문자는 쓰지 않습니다. (Windows/macOS는 대소문자 구분이 달라 충돌할 수 있음)
 
 ```text
 git switch main
 git pull
-git switch -c feature/vpc
+git switch -c feature/jung-g
 
 terraform fmt -recursive
 git add <변경한 파일>
 git commit -m "feat: VPC 추가"
-git push -u origin feature/vpc
+git push -u origin feature/jung-g
+```
+
+머지 후 다음 작업을 시작할 때 (GitHub에서 **Delete branch**를 누른 뒤):
+
+```text
+git switch main
+git pull --prune
+git branch -d feature/jung-g
+git switch -c feature/jung-g
 ```
 
 main이 앞서 나가 머지할 수 없으면 PR의 **Update branch**를 누르거나 다음을 실행합니다.
