@@ -40,7 +40,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # readonly: lock 파일에 linux_amd64 해시가 없으면 실패 → 누락을 바로 발견
+      # readonly: lock 파일에 linux_amd64 해시가 없으면 실패 -> 누락을 바로 발견
       - name: terraform init
         run: terraform init -input=false -lockfile=readonly
 

@@ -9,9 +9,9 @@ terraform {
   }
 
   # Remote state: 팀원/CI가 같은 state를 공유
-  # TODO: bucket 이름을 실제 생성한 S3 버킷으로 변경 (버킷은 버전 관리 활성화 권장)
+  # 버킷은 bootstrap/ 에서 생성 (terraform output state_bucket_name)
   backend "s3" {
-    bucket       = "CHANGE-ME-kdt6-aws3-final-tfstate"
+    bucket       = "kdt6-aws3-final-tfstate-852138520988"
     key          = "aws-3-terraform/terraform.tfstate"
     region       = "ap-northeast-2"
     encrypt      = true
