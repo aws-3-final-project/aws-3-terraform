@@ -5,17 +5,19 @@ AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 Gi
 ## 작업 흐름
 
 ```text
-브랜치 생성 → push → PR → plan 통과 + 승인 1명 → main 머지 → production 승인 → apply
+브랜치 생성 → push → PR → plan 통과 + 관리자(@milk024) 승인 → main 머지 → production 승인 → apply
 ```
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
 | fmt / validate / plan | CI (PR마다) | 읽기 전용 Role, 결과가 PR 댓글로 달림 |
-| 머지 | 팀원 | plan 통과, 승인 1명, 최신 main 반영 필요 |
+| 머지 | 팀원 또는 관리자 | plan 통과, 관리자 승인, 최신 main 반영 필요 |
 | apply | CI (main 머지 후) | 관리자(@milk024) 승인 후 실행 |
 
-- main에 직접 push할 수 없습니다.
+- 팀원은 main에 직접 push할 수 없습니다.
+- 모든 PR은 [CODEOWNERS](.github/CODEOWNERS)에 따라 관리자가 리뷰어로 자동 지정되며, 다른 팀원의 승인만으로는 머지할 수 없습니다.
 - 승인 후 커밋을 추가하면 승인이 취소되어 다시 받아야 합니다.
+- `.md`만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
 - fork에서 올린 PR은 AWS 인증이 되지 않습니다. 이 저장소에 브랜치를 만드세요.
 
 ## 브랜치 규칙
@@ -63,6 +65,7 @@ git push
 | 대상 | 이유 |
 |---|---|
 | `.github/workflows/` | 배포 파이프라인. job 이름은 필수 체크, `environment`는 AWS 인증 조건과 연결됨 |
+| `.github/CODEOWNERS` | PR 필수 승인자 지정 |
 | `providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
 | `locals.tf`의 `org`, `project` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
 | `.terraform-version` | 워크플로의 Terraform 버전과 같아야 함 |
