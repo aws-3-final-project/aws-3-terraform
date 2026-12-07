@@ -10,10 +10,14 @@ on:
     branches: [dev, main]
     paths-ignore: ["**.md", "docs/**"] # 문서만 바뀐 push는 plan/apply 생략 (pull_request에는 넣지 말 것: 필수 검사가 안 돌아 머지가 막힘)
 
-# 같은 브랜치에서 동시에 plan/apply가 겹치지 않도록
+# push(배포): 환경별로 한 번에 하나씩 순서대로 실행 (terraform-deploy-dev / terraform-deploy-prod)
+#   실행 중인 apply 는 절대 취소하지 않음. 대기 중인 실행은 더 최신 push 가 오면 그것으로 대체됨
+# PR(plan): PR 별로 묶고, 새 커밋이 올라오면 이전 plan 은 취소 (읽기 전용이라 취소해도 안전)
+#   PR 을 배포 그룹에 넣지 않는 이유: 대기 중이던 배포 실행이 PR 실행으로 대체(취소)될 수 있음
+# (workflow 수준 concurrency 에서는 env 컨텍스트를 못 써서 TF_ENV 식을 직접 씀)
 concurrency:
-  group: terraform-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('terraform-pr-{0}', github.event.pull_request.number) || format('terraform-deploy-{0}', github.ref_name == 'main' && 'prod' || 'dev') }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   id-token: write      # AWS OIDC
@@ -52,6 +56,31 @@ jobs:
             echo "::endgroup::"
           done
 
+      # validate 가 못 잡는 잘못된 값(인스턴스 타입 등) 검사. 설정은 루트 .tflint.hcl
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # 플러그인 다운로드 시 rate limit 회피
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          # error(없는 인스턴스 타입 등)만 실패 처리, warning(미사용 변수 등)은 로그에만 표시
+          tflint --recursive --config "$PWD/.tflint.hcl" --format compact --minimum-failure-severity=error
+
+      # 보안 설정 검사 (열린 보안그룹, 암호화 안 된 S3 등). tfsec 은 Trivy 로 통합됨
+      # 경고만 표시하고 PR 은 막지 않음 (exit-code 0). 결과는 이 step 로그에서 확인
+      # 태그 대신 커밋 SHA 로 고정 (태그 변조 공격 대비) = v0.36.0
+      - name: trivy config scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+          hide-progress: true
+
       # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
       #   AWS_PLAN_ROLE_ARN: 읽기 전용 (plan) / AWS_ROLE_ARN: 쓰기 (apply, environment 통과 후)
       - uses: aws-actions/configure-aws-credentials@v6
@@ -69,6 +98,8 @@ jobs:
           terraform plan -input=false -lock=false -no-color -out=tfplan
           terraform show -no-color tfplan > plan.txt
 
+      # PR 당 댓글 1개만 유지: 이전 plan 댓글이 있으면 내용만 바꾸고, 없으면 새로 작성
+      # (커밋을 push 할 때마다 댓글이 쌓이지 않도록. 숨은 marker 로 이 워크플로 댓글을 찾음)
       - name: Comment plan on PR
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v9
@@ -76,14 +107,22 @@ jobs:
           script: |
             const fs = require('fs');
             const env = process.env.TF_ENV;
+            const marker = `<!-- terraform-plan:${env} -->`;
             let plan = fs.readFileSync(`envs/${env}/plan.txt`, 'utf8');
             if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n... (truncated)';
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: `### Terraform plan - ${env}\n\`\`\`hcl\n${plan}\n\`\`\``,
-            });
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = `${marker}\n### Terraform plan - ${env}\n커밋 \`${sha}\` 기준 ([실행 로그](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}))\n\`\`\`hcl\n${plan}\n\`\`\``;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const prev = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+
+            if (prev) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
 
       - name: Upload plan
         if: github.event_name == 'push'
