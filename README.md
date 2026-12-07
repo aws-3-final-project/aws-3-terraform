@@ -20,6 +20,8 @@ modules/  dev/prod 공통 모듈
 
 브랜치가 곧 환경입니다.
 
+![브랜치 · 배포 흐름](docs/branch-flow.png)
+
 | 브랜치 | 배포 대상 | apply |
 |---|---|---|
 | `dev` | `envs/dev` | 머지 즉시 자동 (`development` environment) |
