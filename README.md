@@ -55,7 +55,7 @@ hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 
 - `dev`는 승인 없이 바로 AWS에 apply되므로, 승인하는 팀원도 PR의 plan 댓글을 꼭 확인합니다.
 - `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (dev apply는 관리자 권한 Role로 실행됨)
-- `.md`만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
+- `.md` 파일과 `docs/` 폴더만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
 - fork에서 올린 PR은 AWS 인증이 되지 않습니다. 이 저장소에 브랜치를 만드세요.
 
 ## 브랜치 규칙
