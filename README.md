@@ -20,6 +20,10 @@ modules/  dev/prod 공통 모듈
 
 브랜치가 곧 환경입니다.
 
+![브랜치 · 배포 흐름](docs/branch-flow.png)
+
+> 원본: [docs/branch-flow.drawio](docs/branch-flow.drawio) (draw.io에서 수정 후 PNG로 다시 내보내기)
+
 | 브랜치 | 배포 대상 | apply |
 |---|---|---|
 | `dev` | `envs/dev` | 머지 즉시 자동 (`development` environment) |

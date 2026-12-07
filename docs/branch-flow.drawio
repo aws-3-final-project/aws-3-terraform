@@ -1,0 +1,96 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.3.6 Chrome/140.0.7339.249 Electron/38.8.0 Safari/537.36" version="29.3.6">
+  <diagram id="branch-flow" name="브랜치 흐름">
+    <mxGraphModel dx="1702" dy="1255" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;fontSize=22;align=left;verticalAlign=middle;" value="&lt;b&gt;aws-3-terraform 브랜치 · 배포 흐름&lt;/b&gt;" vertex="1">
+          <mxGeometry height="40" width="600" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="featGroup" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;verticalAlign=top;arcSize=6;fontSize=12;" value="&lt;b&gt;feature 브랜치&lt;/b&gt;&lt;br&gt;(본인 이니셜만 push)" vertex="1">
+          <mxGeometry height="300" width="200" x="40" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" value="feature/jg" vertex="1">
+          <mxGeometry height="34" width="140" x="70" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" value="feature/sm" vertex="1">
+          <mxGeometry height="34" width="140" x="70" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" value="feature/js" vertex="1">
+          <mxGeometry height="34" width="140" x="70" y="248" as="geometry" />
+        </mxCell>
+        <mxCell id="f4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" value="feature/jw" vertex="1">
+          <mxGeometry height="34" width="140" x="70" y="292" as="geometry" />
+        </mxCell>
+        <mxCell id="f5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" value="feature/bh" vertex="1">
+          <mxGeometry height="34" width="140" x="70" y="336" as="geometry" />
+        </mxCell>
+        <mxCell id="dev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" value="&lt;b&gt;dev&lt;/b&gt;&lt;br&gt;개발 테스트용" vertex="1">
+          <mxGeometry height="60" width="180" x="390" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="main" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" value="&lt;b&gt;main&lt;/b&gt;&lt;br&gt;운영(production) 배포용" vertex="1">
+          <mxGeometry height="60" width="180" x="750" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="hotfix" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;" value="&lt;b&gt;hotfix/&amp;lt;내용&amp;gt;&lt;/b&gt;&lt;br&gt;긴급 수정 시에만&lt;br&gt;(관리자와 협의)" vertex="1">
+          <mxGeometry height="70" width="160" x="1080" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="featGroup" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=2;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dev" value="&lt;b&gt;① PR (base: dev)&lt;/b&gt;&lt;br&gt;plan(dev) 결과 댓글&lt;br&gt;+ 팀원 1명 승인 → 머지">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="dev" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=2;strokeColor=#b85450;fontSize=11;labelBackgroundColor=#ffffff;" target="main" value="&lt;b&gt;③ PR (관리자가 생성)&lt;/b&gt;&lt;br&gt;plan(prod) 확인 + 관리자 승인&lt;br&gt;Create a merge commit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="main" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="dev" value="&lt;b&gt;⑤ 동기화 (관리자)&lt;/b&gt;&lt;br&gt;머지 후 dev를 main에 맞춤">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="840" y="150" />
+              <mxPoint x="480" y="150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eh1" edge="1" parent="1" source="main" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#d79b00;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="hotfix" value="main 최신에서 생성">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eh2" edge="1" parent="1" source="hotfix" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#d79b00;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" target="main" value="PR → 관리자 승인">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="applyDev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;② apply (dev)&lt;/b&gt;&lt;br&gt;environment: development&lt;br&gt;승인 없이 자동 실행" vertex="1">
+          <mxGeometry height="70" width="180" x="390" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="applyProd" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#b85450;fontSize=12;" value="&lt;b&gt;④ apply (prod)&lt;/b&gt;&lt;br&gt;environment: production&lt;br&gt;관리자(milk024) 승인 후 실행" vertex="1">
+          <mxGeometry height="70" width="180" x="750" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="ead" edge="1" parent="1" source="dev" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;" target="applyDev" value="머지(push) 시">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eap" edge="1" parent="1" source="main" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;" target="applyProd" value="머지(push) 시">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="aws" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#FF9900;strokeWidth=2;verticalAlign=top;align=center;arcSize=4;" value="&lt;b&gt;AWS (ap-northeast-2)&lt;/b&gt; - dev / prod 같은 계정, 이름·태그로 구분" vertex="1">
+          <mxGeometry height="150" width="620" x="350" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="awsDev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;envs/dev&lt;/b&gt;&lt;br&gt;kdt6-aws3-final-dev-*&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;state: aws-3-terraform/dev/terraform.tfstate&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="370" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="awsProd" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;b&gt;envs/prod&lt;/b&gt;&lt;br&gt;kdt6-aws3-final-prod-*&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;state: aws-3-terraform/terraform.tfstate&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="730" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="ead2" edge="1" parent="1" source="applyDev" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" target="awsDev">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eap2" edge="1" parent="1" source="applyProd" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;strokeWidth=2;" target="awsProd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rules" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;arcSize=4;fontSize=11;" value="&lt;b&gt;보호 규칙&lt;/b&gt;&lt;br&gt;• dev, main 직접 push · force push · 삭제 금지&lt;br&gt;• 모든 PR: fmt / validate / plan 통과 필수&lt;br&gt;• dev PR: 팀원 아무나 1명 승인&lt;br&gt;• main PR: 관리자(CODEOWNERS) 승인&lt;br&gt;&lt;br&gt;&lt;b&gt;AWS 권한&lt;/b&gt;&lt;br&gt;• PR plan: 읽기 전용 Role&lt;br&gt;• apply: Admin Role (environment 통과 시에만)" vertex="1">
+          <mxGeometry height="150" width="250" x="40" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="dont" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;arcSize=6;fontSize=11;" value="&lt;b&gt;하면 안 되는 것&lt;/b&gt;&lt;br&gt;• 로컬 terraform apply / destroy&lt;br&gt;• 콘솔에서 리소스 직접 수정&lt;br&gt;• 비밀 값 커밋 (public 저장소)" vertex="1">
+          <mxGeometry height="80" width="180" x="980" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" style="text;html=1;fontSize=11;fontColor=#666666;align=left;" value="실선: PR / 머지 · 점선: 생성 / 동기화 · 번호: 진행 순서" vertex="1">
+          <mxGeometry height="30" width="500" x="350" y="660" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
