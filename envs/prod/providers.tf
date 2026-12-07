@@ -12,7 +12,7 @@ terraform {
   # 버킷은 bootstrap/ 에서 생성 (terraform output state_bucket_name)
   backend "s3" {
     bucket       = "kdt6-aws3-final-tfstate-852138520988"
-    key          = "aws-3-terraform/terraform.tfstate"
+    key          = "aws-3-terraform/terraform.tfstate" # prod: 기존 state 위치 그대로 (바꾸면 state 유실)
     region       = "ap-northeast-2"
     encrypt      = true
     use_lockfile = true # S3 네이티브 state 잠금 (DynamoDB 불필요)
@@ -26,6 +26,7 @@ provider "aws" {
     tags = {
       Organization = local.org
       Project      = local.project
+      Environment  = local.env
       ManagedBy    = "Terraform"
     }
   }

@@ -2,19 +2,46 @@
 
 AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 GitHub Actions로만 합니다.**
 
-## 작업 흐름
+## 폴더 구조
 
 ```text
-브랜치 생성 → push → PR → plan 통과 + 관리자(@milk024) 승인 → main 머지 → production 승인 → apply
+envs/
+  dev/    개발 환경 (state: aws-3-terraform/dev/terraform.tfstate)
+  prod/   운영 환경 (state: aws-3-terraform/terraform.tfstate)
+modules/  dev/prod 공통 모듈
+```
+
+- 리소스는 `modules/<이름>`에 모듈로 만들고, `envs/dev`와 `envs/prod`의 `main.tf`에서 각각 불러씁니다.
+- 환경마다 달라야 하는 값(사양, CIDR, 개수 등)은 모듈 변수로 받아 `envs/*`에서 넘깁니다.
+- dev와 prod는 같은 AWS 계정을 씁니다. 이름은 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙여 겹치지 않게 합니다.
+- 새 리소스는 먼저 dev에 넣어 확인한 뒤 prod에 추가하는 것을 권장합니다.
+
+## 작업 흐름
+
+브랜치가 곧 환경입니다.
+
+| 브랜치 | 배포 대상 | apply |
+|---|---|---|
+| `dev` | `envs/dev` | 머지 즉시 자동 (`development` environment) |
+| `main` | `envs/prod` | 관리자(@milk024) 승인 후 (`production` environment) |
+
+```text
+feature/* ──PR──▶ dev  ──▶ envs/dev  plan → apply (자동)
+                   │
+                   └──PR──▶ main ──▶ envs/prod plan → 승인 → apply
+hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 ```
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
-| fmt / validate / plan | CI (PR마다) | 읽기 전용 Role, 결과가 PR 댓글로 달림 |
-| 머지 | 팀원 또는 관리자 | plan 통과, 관리자 승인, 최신 main 반영 필요 |
-| apply | CI (main 머지 후) | 관리자(@milk024) 승인 후 실행 |
+| fmt / validate / plan | CI (PR마다) | PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
+| 머지 | 팀원 또는 관리자 | plan 통과, 관리자 승인, 대상 브랜치 최신 반영 필요 |
+| apply (dev) | CI (`dev` 머지 후) | 승인 없이 자동 실행 |
+| apply (prod) | CI (`main` 머지 후) | 관리자 승인 후 실행 |
 
-- 팀원은 main에 직접 push할 수 없습니다.
+- `envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
+- `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
+- 팀원은 `dev`, `main`에 직접 push할 수 없습니다.
 - 모든 PR은 [CODEOWNERS](.github/CODEOWNERS)에 따라 관리자가 리뷰어로 자동 지정되며, 다른 팀원의 승인만으로는 머지할 수 없습니다.
 - 승인 후 커밋을 추가하면 승인이 취소되어 다시 받아야 합니다.
 - `.md`만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
@@ -22,52 +49,57 @@ AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 Gi
 
 ## 브랜치 규칙
 
-- 기능 작업: `feature/<팀원명>` (예: `feature/jung-g`)
-- 그 외 작업: `<타입>/<작업-내용>`
+- 기능 작업: `feature/<이니셜>` (예: `feature/jg`) → **`dev`에서 만들고 `dev`로 PR**
+- 긴급 수정: `hotfix/<작업-내용>` → **`main`에서 만들고 `main`으로 PR** (관리자와 협의)
+- 그 외 작업: `<타입>/<작업-내용>` → `dev`에서 만들고 `dev`로 PR
 - 영어 소문자를 쓰고 단어는 `-`로 연결합니다.
 
 | 타입 | 용도 | 예시 |
 |---|---|---|
-| `feature` | 팀원별 리소스·기능 추가 | `feature/jung-g` |
+| `feature` | 팀원별 리소스·기능 추가 | `feature/jg` |
+| `hotfix` | 운영(prod) 긴급 수정 | `hotfix/rds-sg-port` |
 | `fix` | 오류 수정 | `fix/sg-ingress-rule` |
 | `refactor` | 동작 변화 없는 구조 변경 | `refactor/network-module` |
 | `docs` | 문서 | `docs/readme` |
 | `ci` | GitHub Actions 변경 (관리자와 협의) | `ci/update-actions` |
 | `test` | 테스트 | `test/first-pr` |
 
-- 항상 **최신 main**에서 만듭니다.
+- 항상 **최신 `dev`**에서 만듭니다. (hotfix만 최신 `main`)
+- PR을 올릴 때 **base 브랜치가 `dev`인지** 확인합니다.
 - 자기 이름의 `feature` 브랜치에만 push합니다.
-- PR 하나에 작업 하나만 담습니다. 머지한 브랜치는 삭제하고, 다음 작업은 최신 main에서 같은 이름으로 다시 만듭니다.
-- `feature/jung-g/vpc`처럼 하위 이름을 붙이지 않습니다. (`feature/jung-g`와 함께 존재할 수 없음)
+- PR 하나에 작업 하나만 담습니다. 머지한 브랜치는 삭제하고, 다음 작업은 최신 `dev`에서 같은 이름으로 다시 만듭니다.
+- `feature/jg/vpc`처럼 하위 이름을 붙이지 않습니다. (`feature/jg`와 함께 존재할 수 없음)
 - 한글, 공백, 대문자는 쓰지 않습니다. (Windows/macOS는 대소문자 구분이 달라 충돌할 수 있음)
 
 ```text
-git switch main
+git switch dev
 git pull
-git switch -c feature/jung-g
+git switch -c feature/jg
 
 terraform fmt -recursive
 git add <변경한 파일>
 git commit -m "feat: VPC 추가"
-git push -u origin feature/jung-g
+git push -u origin feature/jg
 ```
 
 머지 후 다음 작업을 시작할 때 (GitHub에서 **Delete branch**를 누른 뒤):
 
 ```text
-git switch main
+git switch dev
 git pull --prune
-git branch -d feature/jung-g
-git switch -c feature/jung-g
+git branch -d feature/jg
+git switch -c feature/jg
 ```
 
-main이 앞서 나가 머지할 수 없으면 PR의 **Update branch**를 누르거나 다음을 실행합니다.
+`dev`가 앞서 나가 머지할 수 없으면 PR의 **Update branch**를 누르거나 다음을 실행합니다.
 
 ```text
 git fetch origin
-git merge origin/main
+git merge origin/dev
 git push
 ```
+
+hotfix를 `main`에 머지한 뒤에는 관리자가 `main → dev` PR을 올려 `dev`에도 반영합니다. (안 하면 다음 `dev → main` PR에서 충돌하거나 수정이 되돌아감)
 
 커밋 메시지는 `<타입>: <내용>` 형식입니다. 타입: `feat`, `fix`, `refactor`, `docs`, `ci`, `test`, `chore`
 
@@ -79,10 +111,10 @@ git push
 |---|---|
 | `.github/workflows/` | 배포 파이프라인. job 이름은 필수 체크, `environment`는 AWS 인증 조건과 연결됨 |
 | `.github/CODEOWNERS` | PR 필수 승인자 지정 |
-| `providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
-| `locals.tf`의 `org`, `project` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
+| `envs/*/providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
+| `envs/*/locals.tf`의 `org`, `project`, `env` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
 | `.terraform-version` | 워크플로의 Terraform 버전과 같아야 함 |
-| `.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
+| `envs/*/.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
 | `.gitignore`, `.gitattributes` | 비밀 파일 유출 방지, 줄바꿈(LF) 통일 |
 
 ### AWS에서 건드리지 말 것
@@ -99,7 +131,7 @@ git push
 
 - **로컬에서 `terraform apply` / `destroy` 실행**
 - 협의 없이 `terraform state` 변경 명령, `import`, `force-unlock` 실행
-- main 직접 push, force push
+- `dev`, `main` 직접 push, force push
 - plan을 확인하지 않고 승인·머지 (특히 `destroy`, `must be replaced`)
 - 비밀번호, Access Key, `*.tfvars`, `*.tfstate`, `*.pem`, `.env` 커밋
 
@@ -114,6 +146,12 @@ git push
 
 ```text
 terraform fmt -recursive
+
+cd envs/dev
+terraform init -backend=false
+terraform validate
+
+cd ../prod
 terraform init -backend=false
 terraform validate
 ```
@@ -122,7 +160,7 @@ terraform validate
 
 ### Provider 변경
 
-관리자와 협의한 뒤 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
+관리자와 협의한 뒤 `envs/dev`, `envs/prod` **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
 
 ```text
 terraform init -backend=false -upgrade
@@ -131,7 +169,7 @@ terraform providers lock -platform=darwin_arm64 -platform=windows_amd64 -platfor
 
 ## PR 전 확인
 
-- [ ] 최신 main을 반영했다
+- [ ] 대상 브랜치(`dev` 또는 `main`)의 최신 내용을 반영했다
 - [ ] `terraform fmt`, `validate`를 통과했다
 - [ ] 비밀 값이 없다
-- [ ] PR의 plan에 의도하지 않은 변경·삭제가 없다
+- [ ] PR의 dev, prod plan에 의도하지 않은 변경·삭제가 없다

@@ -1,10 +1,13 @@
 name: terraform
 
+# 브랜치 = 환경
+#   dev  브랜치 -> envs/dev  (development, 자동 apply)
+#   main 브랜치 -> envs/prod (production, 승인 후 apply)
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
     paths-ignore: ["**.md"] # 문서만 바뀐 push는 plan/apply 생략 (pull_request에는 넣지 말 것: 필수 검사가 안 돌아 머지가 막힘)
 
 # 같은 브랜치에서 동시에 plan/apply가 겹치지 않도록
@@ -20,8 +23,11 @@ permissions:
 env:
   TF_IN_AUTOMATION: "true"
   AWS_REGION: ap-northeast-2
+  # PR 은 대상 브랜치(base_ref), push 는 해당 브랜치(ref_name) 기준. main 이면 prod, 그 외(dev)는 dev
+  TF_ENV: ${{ (github.base_ref || github.ref_name) == 'main' && 'prod' || 'dev' }}
 
 jobs:
+  # job 이름 "fmt / validate / plan" 은 ruleset 의 필수 검사 이름이므로 바꾸지 말 것
   plan:
     name: fmt / validate / plan
     runs-on: ubuntu-latest # linux/amd64
@@ -35,25 +41,31 @@ jobs:
       - name: terraform fmt
         run: terraform fmt -check -recursive -diff
 
+      # 대상이 아닌 환경도 문법 검사는 함 (AWS 인증 불필요)
+      - name: terraform validate (all envs)
+        run: |
+          for dir in envs/*/; do
+            echo "::group::validate $dir"
+            terraform -chdir="$dir" init -input=false -backend=false -lockfile=readonly
+            terraform -chdir="$dir" validate -no-color
+            rm -rf "$dir/.terraform"
+            echo "::endgroup::"
+          done
+
       # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
-      #   AWS_PLAN_ROLE_ARN: 읽기 전용 (plan) / AWS_ROLE_ARN: 쓰기 (apply, production 승인 후)
+      #   AWS_PLAN_ROLE_ARN: 읽기 전용 (plan) / AWS_ROLE_ARN: 쓰기 (apply, environment 통과 후)
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       # readonly: lock 파일에 linux_amd64 해시가 없으면 실패 -> 누락을 바로 발견
-      - name: terraform init
-        run: terraform init -input=false -lockfile=readonly
-
-      - name: terraform validate
-        run: terraform validate -no-color
-
-      - name: terraform plan
-        id: plan
-        # plan Role 은 읽기 전용이라 S3 잠금 파일을 만들 수 없음 -> -lock=false
-        # (잠금은 apply 에서 사용, 저장된 plan 이 오래됐으면 apply 가 거부)
+      # plan Role 은 읽기 전용이라 S3 잠금 파일을 만들 수 없음 -> -lock=false
+      # (잠금은 apply 에서 사용, 저장된 plan 이 오래됐으면 apply 가 거부)
+      - name: terraform plan (${{ env.TF_ENV }})
+        working-directory: envs/${{ env.TF_ENV }}
         run: |
+          terraform init -input=false -lockfile=readonly
           terraform plan -input=false -lock=false -no-color -out=tfplan
           terraform show -no-color tfplan > plan.txt
 
@@ -63,30 +75,37 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            let plan = fs.readFileSync('plan.txt', 'utf8');
+            const env = process.env.TF_ENV;
+            let plan = fs.readFileSync(`envs/${env}/plan.txt`, 'utf8');
             if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n... (truncated)';
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: '### Terraform plan\n```hcl\n' + plan + '\n```',
+              body: `### Terraform plan - ${env}\n\`\`\`hcl\n${plan}\n\`\`\``,
             });
 
       - name: Upload plan
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: tfplan
-          path: tfplan
+          name: tfplan-${{ env.TF_ENV }}
+          path: envs/${{ env.TF_ENV }}/tfplan
           retention-days: 1
 
+  # dev push -> development (자동) / main push -> production (승인 후)
   apply:
-    name: apply
+    name: apply (${{ github.ref_name == 'main' && 'prod' || 'dev' }})
     needs: plan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    # Settings > Environments 에 production 을 만들고 Required reviewers 를 지정하면 승인 후 apply
-    environment: production
+    # Settings > Environments
+    #   development: 승인자 없음, 배포 브랜치 dev
+    #   production : Required reviewers, 배포 브랜치 main
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    defaults:
+      run:
+        working-directory: envs/${{ env.TF_ENV }}
     steps:
       - uses: actions/checkout@v7
 
@@ -104,7 +123,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: tfplan
+          name: tfplan-${{ env.TF_ENV }}
+          path: envs/${{ env.TF_ENV }}
 
       - name: terraform apply
         run: terraform apply -input=false tfplan
