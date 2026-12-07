@@ -16,6 +16,56 @@ modules/  dev/prod 공통 모듈
 - dev와 prod는 같은 AWS 계정을 씁니다. 이름은 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙여 겹치지 않게 합니다.
 - 새 리소스는 먼저 dev에 넣어 확인한 뒤 prod에 추가하는 것을 권장합니다.
 
+### 다른 Region에 리소스 만들기
+
+기본 Region은 서울(`ap-northeast-2`)입니다. 다른 Region이 필요한 리소스만 따로 지정합니다.
+(예: CloudFront용 ACM 인증서는 반드시 `us-east-1`)
+
+리소스 하나만 다른 Region에 둘 때 (AWS provider 6.x의 `region` 인자):
+
+```hcl
+resource "aws_s3_bucket" "replica" {
+  region = "us-east-1" # 이 리소스만 버지니아. 생략하면 서울
+  bucket = "${local.namespace}-replica"
+}
+```
+
+모듈 전체를 다른 Region에 둘 때 (alias provider를 `envs/*/providers.tf`에 추가, 관리자와 협의):
+
+```hcl
+# envs/*/providers.tf
+provider "aws" {
+  alias  = "use1"
+  region = "us-east-1"
+
+  default_tags { # 기본 provider와 같은 태그 (alias provider에는 자동 적용 안 됨)
+    tags = {
+      Organization = local.org
+      Project      = local.project
+      Environment  = local.env
+      ManagedBy    = "Terraform"
+    }
+  }
+}
+
+# envs/*/main.tf
+module "cdn_cert" {
+  source    = "../../modules/acm"
+  providers = { aws = aws.use1 }
+}
+```
+
+바꾸지 않는 것:
+
+| 대상 | 이유 |
+|---|---|
+| `provider "aws"`의 기본 `region` | 바꾸면 기존 서울 리소스가 전부 새 Region에 다시 만들어지는 plan이 나옴 |
+| `backend "s3"`의 `region` | state 버킷 위치. 리소스가 어느 Region에 있든 state는 서울 버킷 하나에 저장 |
+| 워크플로의 `AWS_REGION` | CI 인증(OIDC)용 값. 리소스 Region과 무관 |
+
+- 같은 이름을 쓰는 리소스(S3 버킷 등)는 Region이 달라도 이름이 겹치면 안 됩니다. 이름에 Region을 넣는 것을 권장합니다.
+- IAM, Route 53, CloudFront는 글로벌 서비스라 Region을 지정하지 않습니다.
+
 ## 작업 흐름
 
 브랜치가 곧 환경입니다.
