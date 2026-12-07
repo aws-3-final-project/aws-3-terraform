@@ -35,15 +35,24 @@ hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
 | fmt / validate / plan | CI (PR마다) | PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
-| 머지 | 팀원 또는 관리자 | plan 통과, 관리자 승인, 대상 브랜치 최신 반영 필요 |
+| 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
 | apply (dev) | CI (`dev` 머지 후) | 승인 없이 자동 실행 |
 | apply (prod) | CI (`main` 머지 후) | 관리자 승인 후 실행 |
 
 - `envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
 - `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
-- 팀원은 `dev`, `main`에 직접 push할 수 없습니다.
-- 모든 PR은 [CODEOWNERS](.github/CODEOWNERS)에 따라 관리자가 리뷰어로 자동 지정되며, 다른 팀원의 승인만으로는 머지할 수 없습니다.
-- 승인 후 커밋을 추가하면 승인이 취소되어 다시 받아야 합니다.
+- 팀원은 `dev`, `main`에 직접 push할 수 없습니다. 모두 PR로 머지합니다.
+
+| 보호 규칙 | `dev` (테스트용, 느슨하게) | `main` (운영, 엄격하게) |
+|---|---|---|
+| 직접 push, force push, 브랜치 삭제 | 금지 | 금지 |
+| 필수 검사 `fmt / validate / plan` | 통과 필요 | 통과 필요 |
+| 승인 | **팀원 아무나 1명** (본인 제외) | **관리자(@milk024)** ([CODEOWNERS](.github/CODEOWNERS)) |
+| 승인 후 커밋 추가 시 | 승인 유지 | 승인 취소, 다시 받아야 함 |
+| 대상 브랜치 최신 반영 | 필요 | 필요 |
+
+- `dev`는 승인 없이 바로 AWS에 apply되므로, 승인하는 팀원도 PR의 plan 댓글을 꼭 확인합니다.
+- `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (dev apply는 관리자 권한 Role로 실행됨)
 - `.md`만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
 - fork에서 올린 PR은 AWS 인증이 되지 않습니다. 이 저장소에 브랜치를 만드세요.
 
