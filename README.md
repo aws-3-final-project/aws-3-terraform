@@ -173,17 +173,38 @@ terraform validate
 
 CI는 validate 다음에 tflint를 실행합니다. 없는 인스턴스 타입 같은 **error**가 있으면 PR이 실패하므로, PR 전에 로컬에서 확인하는 것을 권장합니다. 설정은 저장소 루트의 `.tflint.hcl` 하나를 공통으로 씁니다.
 
-설치 (한 번만):
+설치 (한 번만, CI와 같은 **v0.66.0** 이상):
 
 ```text
 # macOS
 brew install tflint
 
-# Windows (PowerShell)
+# Windows (PowerShell) - 둘 중 하나
+winget install --id TerraformLinters.tflint -e
 choco install tflint
 ```
 
-실행 (**저장소 루트에서**, macOS 터미널 / Windows PowerShell 공통):
+Linux (amd64) / WSL:
+
+```text
+TFLINT_VERSION=v0.66.0
+curl -fsSLO "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+curl -fsSLO "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/checksums.txt"
+sha256sum --ignore-missing -c checksums.txt     # tflint_linux_amd64.zip: OK 확인
+unzip -o tflint_linux_amd64.zip                 # unzip 이 없으면: sudo apt install -y unzip
+sudo install -m 755 tflint /usr/local/bin/tflint
+rm -f tflint tflint_linux_amd64.zip checksums.txt
+tflint --version
+```
+
+WSL에서 쓸 때:
+
+- WSL 안에서는 위 **Linux 설치**를 씁니다. Windows에 winget으로 깐 `tflint.exe`와 WSL의 `tflint`는 별개이며, 플러그인 폴더(`~/.tflint.d`)도 따로라서 각각 `--init`이 필요합니다.
+- 저장소는 WSL 홈(`~/...`)에 clone하는 것을 권장합니다. `/mnt/c/...`(Windows 드라이브)에서도 동작하지만 느립니다.
+- Windows와 WSL에서 같은 폴더를 번갈아 쓰면 `.terraform/`이 섞여 오류가 날 수 있습니다. 한쪽에서만 작업하거나, 바꿀 때 `envs/*/.terraform`을 지우고 `init`을 다시 합니다.
+- 줄바꿈은 `.gitattributes`로 LF로 고정돼 있으니 `git config core.autocrlf`를 따로 바꾸지 않습니다.
+
+실행 (**저장소 루트에서**, macOS·Linux·WSL 터미널 / Windows PowerShell 공통):
 
 ```text
 tflint --init --config "$PWD/.tflint.hcl"
