@@ -8,7 +8,7 @@ on:
     branches: [dev, main]
   push:
     branches: [dev, main]
-    paths-ignore: ["**.md"] # 문서만 바뀐 push는 plan/apply 생략 (pull_request에는 넣지 말 것: 필수 검사가 안 돌아 머지가 막힘)
+    paths-ignore: ["**.md", "docs/**"] # 문서만 바뀐 push는 plan/apply 생략 (pull_request에는 넣지 말 것: 필수 검사가 안 돌아 머지가 막힘)
 
 # 같은 브랜치에서 동시에 plan/apply가 겹치지 않도록
 concurrency:
