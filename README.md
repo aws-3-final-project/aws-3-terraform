@@ -169,6 +169,31 @@ terraform validate
 
 로컬에서 AWS plan을 돌릴 필요는 없습니다. PR을 올리면 CI가 실행합니다.
 
+### tflint
+
+CI는 validate 다음에 tflint를 실행합니다. 없는 인스턴스 타입 같은 **error**가 있으면 PR이 실패하므로, PR 전에 로컬에서 확인하는 것을 권장합니다. 설정은 저장소 루트의 `.tflint.hcl` 하나를 공통으로 씁니다.
+
+설치 (한 번만):
+
+```text
+# macOS
+brew install tflint
+
+# Windows (PowerShell)
+choco install tflint
+```
+
+실행 (**저장소 루트에서**, macOS 터미널 / Windows PowerShell 공통):
+
+```text
+tflint --init --config "$PWD/.tflint.hcl"
+tflint --recursive --config "$PWD/.tflint.hcl"
+```
+
+- `--init`은 AWS 규칙 플러그인을 내려받습니다. 처음 한 번, 그리고 `.tflint.hcl`의 플러그인 버전이 바뀌었을 때 다시 실행합니다.
+- `--recursive`로 `envs/*`, `modules/*`를 모두 검사합니다. `--config`는 꼭 절대 경로(`$PWD/...`)로 줍니다. (하위 폴더에서는 상대 경로를 못 찾음)
+- CI는 **error만** 실패 처리하고 warning(미사용 변수 등)은 로그에만 남깁니다. 로컬에서는 warning도 표시되니 가능하면 같이 고칩니다.
+
 ### Provider 변경
 
 관리자와 협의한 뒤 `envs/dev`, `envs/prod` **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
@@ -181,6 +206,6 @@ terraform providers lock -platform=darwin_arm64 -platform=windows_amd64 -platfor
 ## PR 전 확인
 
 - [ ] 대상 브랜치(`dev` 또는 `main`)의 최신 내용을 반영했다
-- [ ] `terraform fmt`, `validate`를 통과했다
+- [ ] `terraform fmt`, `validate`, `tflint`를 통과했다
 - [ ] 비밀 값이 없다
 - [ ] PR의 dev, prod plan에 의도하지 않은 변경·삭제가 없다
