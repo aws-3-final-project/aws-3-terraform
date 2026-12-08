@@ -86,10 +86,26 @@ hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
-| fmt / validate / plan | CI (PR마다) | PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
+| validate, plan | CI (PR마다, `review`) | fmt, validate, tflint, trivy 검사 후, PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
 | 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
-| apply (dev) | CI (`dev` 머지 후) | 승인 없이 자동 실행 |
-| apply (prod) | CI (`main` 머지 후) | 관리자 승인 후 실행 |
+| apply (dev) | CI (`dev` 머지 후, `deploy`) | plan 후 승인 없이 자동 실행 |
+| apply (prod) | CI (`main` 머지 후, `deploy`) | plan 후 관리자 승인을 받고 실행 |
+
+CI 워크플로는 `.github/workflows/`의 파일 3개로 나뉩니다.
+
+```text
+PR   ─▶ review.yaml ─┬─ validate   fmt, validate, tflint, trivy (AWS 인증 없음)
+                     ├─ plan ─────▶ plan.yaml (읽기 전용 Role)
+                     └─ comment    plan 결과를 PR 댓글로
+push ─▶ deploy.yaml ─┬─ plan ─────▶ plan.yaml (읽기 전용 Role)
+                     └─ apply      environment 통과 후 쓰기 Role로 apply
+```
+
+| 파일 | 실행 시점 | 역할 |
+|---|---|---|
+| `review.yaml` | `dev`, `main`으로 PR | PR 검사. 필수 검사 `validate`, `plan / plan`을 만듦 |
+| `plan.yaml` | 직접 실행되지 않음 (review, deploy가 호출) | `terraform plan` 후 결과를 artifact로 업로드 |
+| `deploy.yaml` | `dev`, `main`에 push (머지) | plan 후 apply |
 
 - `envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
 - `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
@@ -98,7 +114,7 @@ hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 | 보호 규칙 | `dev` (테스트용, 느슨하게) | `main` (운영, 엄격하게) |
 |---|---|---|
 | 직접 push, force push, 브랜치 삭제 | 금지 | 금지 |
-| 필수 검사 `fmt / validate / plan` | 통과 필요 | 통과 필요 |
+| 필수 검사 `validate`, `plan / plan` | 통과 필요 | 통과 필요 |
 | 승인 | **팀원 아무나 1명** (본인 제외) | **관리자(@milk024)** ([CODEOWNERS](.github/CODEOWNERS)) |
 | 승인 후 커밋 추가 시 | 승인 유지 | 승인 취소, 다시 받아야 함 |
 | 대상 브랜치 최신 반영 | 필요 | 필요 |

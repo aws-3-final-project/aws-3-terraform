@@ -1,0 +1,118 @@
+name: review
+
+# PR 검사: dev / main 으로 올라온 PR 마다 실행
+#   PR 대상이 main 이면 prod, dev 면 dev 를 plan
+#   ruleset 필수 검사: "validate", "plan / plan" -> job 이름을 바꾸지 말 것
+# paths-ignore 를 넣지 말 것: 문서만 바뀐 PR 에서 필수 검사가 안 돌아 머지가 막힘
+on:
+  pull_request:
+    branches: [dev, main]
+
+# PR 별로 묶고, 새 커밋이 올라오면 이전 실행은 취소 (읽기 전용이라 취소해도 안전)
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# 기본은 권한 없음. job 마다 필요한 권한만 줌
+permissions: {}
+
+jobs:
+  # 문법 / 린트 / 보안 검사 (AWS 인증 불필요)
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      # 대상이 아닌 환경도 문법 검사는 함
+      - name: terraform validate (all envs)
+        run: |
+          for dir in envs/*/; do
+            echo "::group::validate $dir"
+            terraform -chdir="$dir" init -input=false -backend=false -lockfile=readonly
+            terraform -chdir="$dir" validate -no-color
+            rm -rf "$dir/.terraform"
+            echo "::endgroup::"
+          done
+
+      # validate 가 못 잡는 잘못된 값(인스턴스 타입 등) 검사. 설정은 루트 .tflint.hcl
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # 플러그인 다운로드 시 rate limit 회피
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          # error(없는 인스턴스 타입 등)만 실패 처리, warning(미사용 변수 등)은 로그에만 표시
+          tflint --recursive --config "$PWD/.tflint.hcl" --format compact --minimum-failure-severity=error
+
+      # 보안 설정 검사 (열린 보안그룹, 암호화 안 된 S3 등). tfsec 은 Trivy 로 통합됨
+      # 경고만 표시하고 PR 은 막지 않음 (exit-code 0). 결과는 이 step 로그에서 확인
+      # 태그 대신 커밋 SHA 로 고정 (태그 변조 공격 대비) = v0.36.0
+      - name: trivy config scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+          hide-progress: true
+
+  # plan.yaml 호출 -> 검사 이름 "plan / plan"
+  plan:
+    name: plan
+    permissions:
+      id-token: write # AWS OIDC (읽기 전용 Role)
+      contents: read
+    uses: ./.github/workflows/plan.yaml
+    with:
+      env: ${{ github.base_ref == 'main' && 'prod' || 'dev' }}
+
+  # plan 결과를 PR 댓글로 (PR 쓰기 권한은 이 job 만 가짐. AWS 권한 없음)
+  # PR 당 댓글 1개만 유지: 이전 plan 댓글이 있으면 내용만 바꾸고, 없으면 새로 작성
+  comment:
+    name: comment
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      TF_ENV: ${{ github.base_ref == 'main' && 'prod' || 'dev' }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan-txt-${{ env.TF_ENV }}
+
+      - name: Comment plan on PR
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const env = process.env.TF_ENV;
+            const marker = `<!-- terraform-plan:${env} -->`;
+            let plan = fs.readFileSync('plan.txt', 'utf8');
+            if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n... (truncated)';
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = `${marker}\n### Terraform plan - ${env}\n커밋 \`${sha}\` 기준 ([실행 로그](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}))\n\`\`\`hcl\n${plan}\n\`\`\``;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const prev = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+
+            if (prev) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
