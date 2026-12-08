@@ -155,7 +155,7 @@ git switch -c feature/jg
 
 terraform fmt -recursive
 git add <변경한 파일>
-git commit -m "feat: VPC 추가"
+git commit -m "feat: add VPC to envs/dev"
 git push -u origin feature/jg
 ```
 
@@ -178,7 +178,34 @@ git push
 
 hotfix를 `main`에 머지한 뒤에는 관리자가 `main → dev` PR을 올려 `dev`에도 반영합니다. (안 하면 다음 `dev → main` PR에서 충돌하거나 수정이 되돌아감)
 
-커밋 메시지는 `<타입>: <내용>` 형식입니다. 타입: `feat`, `fix`, `refactor`, `docs`, `ci`, `test`, `chore`
+## 커밋 메시지
+
+```text
+<타입>: <무엇을 했는지>
+
+(선택) 본문: 왜 바꿨는지 (한국어 가능)
+```
+
+- 제목은 **영어 명령형**으로 씁니다. (`add`, `update`, `remove` / `added`, `adding` X)
+- 소문자로 시작하고 마침표를 찍지 않습니다. 고유명사(README, GitHub, VPC 등)는 그대로 씁니다.
+- 72자 이내로 씁니다.
+- 커밋 하나에 목적 하나만 담습니다. `&`로 이어야 하면 커밋을 나눕니다.
+- 무엇을 바꿨는지 구체적으로 씁니다. (`docs: update README` X → `docs: add tflint guide to README`)
+- 부가 정보는 제목 끝 괄호에 씁니다. (`ci: update actions (Node 20 -> Node 24)`)
+- PR 제목도 같은 형식으로 씁니다. (`Dev`, `PR TEST` 같은 기본 제목 X)
+
+| 타입 | 용도 | 예시 |
+|---|---|---|
+| `feat` | 리소스·모듈·환경 추가 | `feat: add ALB module to envs/dev` |
+| `fix` | 인프라 코드 오류 수정 | `fix: correct RDS security group port` |
+| `refactor` | 동작 변화 없는 구조 변경 | `refactor: move VPC into modules/network` |
+| `ci` | GitHub Actions, OIDC Role 변경 (관리자와 협의) | `ci: split terraform.yaml into plan, review, deploy` |
+| `docs` | README, 다이어그램 | `docs: add Windows install guide to README` |
+| `test` | 테스트 | `test: add PR check test` |
+| `chore` | CODEOWNERS, `.gitignore`, 버전 고정 등 기타 | `chore: bump terraform to 1.17.2` |
+| `style` | `terraform fmt`만 적용 | `style: apply terraform fmt` |
+
+apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`를 붙입니다. (`feat!: replace RDS instance class`)
 
 ## 손대면 안 되는 곳
 
@@ -295,4 +322,5 @@ terraform providers lock -platform=darwin_arm64 -platform=windows_amd64 -platfor
 - [ ] 대상 브랜치(`dev` 또는 `main`)의 최신 내용을 반영했다
 - [ ] `terraform fmt`, `validate`, `tflint`를 통과했다
 - [ ] 비밀 값이 없다
+- [ ] 커밋 메시지와 PR 제목이 [커밋 메시지](#커밋-메시지) 형식을 따른다
 - [ ] PR의 dev, prod plan에 의도하지 않은 변경·삭제가 없다
