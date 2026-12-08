@@ -1,0 +1,71 @@
+name: deploy
+
+# 브랜치 = 환경
+#   dev  브랜치 push -> envs/dev  (development, 자동 apply)
+#   main 브랜치 push -> envs/prod (production, 승인 후 apply)
+# dev / main 은 PR 로만 머지되므로 fmt / validate 는 review.yaml 에서 이미 통과한 상태
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore: ["**.md", "docs/**"] # 문서만 바뀐 push 는 plan/apply 생략
+
+# 환경별로 한 번에 하나씩 순서대로 실행 (deploy-dev / deploy-prod)
+#   실행 중인 apply 는 절대 취소하지 않음. 대기 중인 실행은 더 최신 push 가 오면 그것으로 대체됨
+concurrency:
+  group: deploy-${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+  cancel-in-progress: false
+
+# 기본은 권한 없음. job 마다 필요한 권한만 줌
+permissions: {}
+
+jobs:
+  # plan.yaml 호출 -> tfplan artifact 업로드
+  plan:
+    name: plan
+    permissions:
+      id-token: write # AWS OIDC (읽기 전용 Role)
+      contents: read
+    uses: ./.github/workflows/plan.yaml
+    with:
+      env: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+
+  # dev push -> development (자동) / main push -> production (승인 후)
+  apply:
+    name: apply (${{ github.ref_name == 'main' && 'prod' || 'dev' }})
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # AWS OIDC (쓰기 Role)
+      contents: read
+    # Settings > Environments
+    #   development: 승인자 없음, 배포 브랜치 dev
+    #   production : Required reviewers, 배포 브랜치 main
+    # AWS_ROLE_ARN 의 신뢰 정책이 environment 이름으로 제한됨 (bootstrap/variables.tf apply_environments)
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    env:
+      TF_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+    defaults:
+      run:
+        working-directory: envs/${{ env.TF_ENV }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: terraform init
+        run: terraform init -input=false -lockfile=readonly
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan-${{ env.TF_ENV }}
+          path: envs/${{ env.TF_ENV }}
+
+      - name: terraform apply
+        run: terraform apply -input=false tfplan
