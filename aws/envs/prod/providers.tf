@@ -9,10 +9,10 @@ terraform {
   }
 
   # Remote state: 팀원/CI가 같은 state를 공유
-  # 버킷은 bootstrap/ 에서 생성 (terraform output state_bucket_name)
+  # 버킷은 aws-bootstrap/ 에서 생성 (terraform output state_bucket_name)
   backend "s3" {
     bucket       = "kdt6-aws3-final-tfstate-852138520988"
-    key          = "aws-3-terraform/dev/terraform.tfstate" # dev 전용 state
+    key          = "aws-3-terraform/prod/terraform.tfstate" # prod 전용 state
     region       = "ap-northeast-2"
     encrypt      = true
     use_lockfile = true # S3 네이티브 state 잠금 (DynamoDB 불필요)

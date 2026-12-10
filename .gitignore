@@ -76,6 +76,9 @@ Thumbs.db
 # ------------------------------------------------------------
 
 # ------------------------------------------------------------
-# bootstrap (OIDC / IAM Role / state 버킷) - 로컬에서만 관리
+# bootstrap (OIDC / IAM Role / state 저장소) - 로컬에서만 관리
+#   aws-bootstrap  : AWS OIDC / IAM Role / S3 state 버킷
+#   azure-bootstrap: Azure 인증 / state 저장소 (대기)
 # ------------------------------------------------------------
-/bootstrap/
+/aws-bootstrap/
+/azure-bootstrap/

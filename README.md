@@ -1,18 +1,26 @@
 # aws-3-terraform
 
-AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 GitHub Actions로만 합니다.**
+AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 GitHub Actions로만 합니다.**
 
 ## 폴더 구조
 
 ```text
-envs/
-  dev/    개발 환경 (state: aws-3-terraform/dev/terraform.tfstate)
-  prod/   운영 환경 (state: aws-3-terraform/prod/terraform.tfstate)
-modules/  dev/prod 공통 모듈
+aws/
+  envs/
+    dev/      개발 환경 (state: S3 aws-3-terraform/dev/terraform.tfstate)
+    prod/     운영 환경 (state: S3 aws-3-terraform/prod/terraform.tfstate)
+  modules/    dev/prod 공통 모듈
+  .tflint.hcl
+azure/        (대기) aws/ 와 같은 구조. 인증, state 저장소 준비 후 사용
+  envs/{dev,prod}/
+  modules/
+  .tflint.hcl
 ```
 
-- 리소스는 `modules/<이름>`에 모듈로 만들고, `envs/dev`와 `envs/prod`의 `main.tf`에서 각각 불러씁니다.
-- 환경마다 달라야 하는 값(사양, CIDR, 개수 등)은 모듈 변수로 받아 `envs/*`에서 넘깁니다.
+- 클라우드별로 폴더와 CI가 나뉩니다. `aws/`만 바꾼 PR은 `aws-*` 워크플로만, `azure/`만 바꾼 PR은 `azure-*` 워크플로만 실제로 검사합니다.
+- 아래 설명은 `aws/` 기준이며 `azure/`도 같은 규칙을 따릅니다.
+- 리소스는 `aws/modules/<이름>`에 모듈로 만들고, `aws/envs/dev`와 `aws/envs/prod`의 `main.tf`에서 각각 불러씁니다. (`source = "../../modules/<이름>"`)
+- 환경마다 달라야 하는 값(사양, CIDR, 개수 등)은 모듈 변수로 받아 `aws/envs/*`에서 넘깁니다.
 - dev와 prod는 같은 AWS 계정을 씁니다. 이름은 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙여 겹치지 않게 합니다.
 - 새 리소스는 먼저 dev에 넣어 확인한 뒤 prod에 추가하는 것을 권장합니다.
 
@@ -30,10 +38,10 @@ resource "aws_s3_bucket" "replica" {
 }
 ```
 
-모듈 전체를 다른 Region에 둘 때 (alias provider를 `envs/*/providers.tf`에 추가, 관리자와 협의):
+모듈 전체를 다른 Region에 둘 때 (alias provider를 `aws/envs/*/providers.tf`에 추가, 관리자와 협의):
 
 ```hcl
-# envs/*/providers.tf
+# aws/envs/*/providers.tf
 provider "aws" {
   alias  = "use1"
   region = "us-east-1"
@@ -48,7 +56,7 @@ provider "aws" {
   }
 }
 
-# envs/*/main.tf
+# aws/envs/*/main.tf
 module "cdn_cert" {
   source    = "../../modules/acm"
   providers = { aws = aws.use1 }
@@ -74,54 +82,60 @@ module "cdn_cert" {
 
 | 브랜치 | 배포 대상 | apply |
 |---|---|---|
-| `dev` | `envs/dev` | 머지 즉시 자동 (`development` environment) |
-| `main` | `envs/prod` | 관리자(@milk024) 승인 후 (`production` environment) |
+| `dev` | `aws/envs/dev`, `azure/envs/dev` | 머지 즉시 자동 (`development` environment) |
+| `main` | `aws/envs/prod`, `azure/envs/prod` | 관리자(@milk024) 승인 후 (`production` environment) |
 
 ```text
-feature/* ──PR──▶ dev  ──▶ envs/dev  plan → apply (자동)
+feature/* ──PR──▶ dev  ──▶ <cloud>/envs/dev  plan → apply (자동)
                    │
-                   └──PR──▶ main ──▶ envs/prod plan → 승인 → apply
+                   └──PR──▶ main ──▶ <cloud>/envs/prod plan → 승인 → apply
 hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 ```
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
-| validate, plan | CI (PR마다, `review`) | fmt, validate, tflint, trivy 검사 후, PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
+| validate, plan | CI (PR마다, `aws-review` / `azure-review`) | fmt, validate, tflint, trivy 검사 후, PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
 | 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
-| apply (dev) | CI (`dev` 머지 후, `deploy`) | plan 후 승인 없이 자동 실행 |
-| apply (prod) | CI (`main` 머지 후, `deploy`) | plan 후 관리자 승인을 받고 실행 |
+| apply (dev) | CI (`dev` 머지 후, `aws-deploy` / `azure-deploy`) | plan 후 승인 없이 자동 실행 |
+| apply (prod) | CI (`main` 머지 후, `aws-deploy` / `azure-deploy`) | plan 후 관리자 승인을 받고 실행 |
 
-CI 워크플로는 `.github/workflows/`의 파일 3개로 나뉩니다.
+CI 워크플로는 `.github/workflows/`에 클라우드별로 3개씩 있습니다. (`aws-*`, `azure-*`, 구조 동일)
 
 ```text
-PR   ─▶ review.yaml ─┬─ validate   fmt, validate, tflint, trivy (AWS 인증 없음)
-                     ├─ plan ─────▶ plan.yaml (읽기 전용 Role)
-                     └─ comment    plan 결과를 PR 댓글로
-push ─▶ deploy.yaml ─┬─ plan ─────▶ plan.yaml (읽기 전용 Role)
-                     └─ apply      environment 통과 후 쓰기 Role로 apply
+PR   ─▶ aws-review.yaml ─┬─ changes    aws/ 변경 여부 확인
+                         ├─ validate   fmt, validate, tflint, trivy (AWS 인증 없음)
+                         ├─ plan ─────▶ aws-plan.yaml (읽기 전용 Role)
+                         ├─ comment    plan 결과를 PR 댓글로
+                         └─ aws-ci     위 결과를 모은 필수 검사 (항상 실행)
+push ─▶ aws-deploy.yaml ─┬─ plan ─────▶ aws-plan.yaml (읽기 전용 Role)
+                         └─ apply      environment 통과 후 쓰기 Role로 apply
 ```
 
 | 파일 | 실행 시점 | 역할 |
 |---|---|---|
-| `review.yaml` | `dev`, `main`으로 PR | PR 검사. 필수 검사 `validate`, `plan / plan`을 만듦 |
-| `plan.yaml` | 직접 실행되지 않음 (review, deploy가 호출) | `terraform plan` 후 결과를 artifact로 업로드 |
-| `deploy.yaml` | `dev`, `main`에 push (머지) | plan 후 apply |
+| `aws-review.yaml` | `dev`, `main`으로 PR | PR 검사. `aws/`가 바뀌었을 때만 validate, plan. 필수 검사 `aws-ci`를 만듦 |
+| `aws-plan.yaml` | 직접 실행되지 않음 (review, deploy가 호출) | `terraform plan` 후 결과를 artifact로 업로드 |
+| `aws-deploy.yaml` | `dev`, `main`에 push (머지), `aws/`가 바뀐 경우만 | plan 후 apply |
+| `azure-*.yaml` | 위와 동일 (`azure/` 기준) | 필수 검사 `azure-ci`. 인증 준비 전이라 plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 (대기) |
 
-- `envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
+- 필수 검사를 `aws-ci`, `azure-ci` 하나씩으로 모은 이유: 경로에 따라 job이 건너뛰어져도(skipped) 필수 검사는 항상 결과가 남아야 머지가 막히지 않기 때문입니다.
+- artifact(`tfplan-aws-dev`), PR 댓글(`terraform-plan:aws-dev`), 동시 실행 그룹(`deploy-aws-dev`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
+
+- `aws/envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
 - `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
 - 팀원은 `dev`, `main`에 직접 push할 수 없습니다. 모두 PR로 머지합니다.
 
 | 보호 규칙 | `dev` (테스트용, 느슨하게) | `main` (운영, 엄격하게) |
 |---|---|---|
 | 직접 push, force push, 브랜치 삭제 | 금지 | 금지 |
-| 필수 검사 `validate`, `plan / plan` | 통과 필요 | 통과 필요 |
+| 필수 검사 `aws-ci`, `azure-ci` | 통과 필요 | 통과 필요 |
 | 승인 | **팀원 아무나 1명** (본인 제외) | **관리자(@milk024)** ([CODEOWNERS](.github/CODEOWNERS)) |
 | 승인 후 커밋 추가 시 | 승인 유지 | 승인 취소, 다시 받아야 함 |
 | 대상 브랜치 최신 반영 | 필요 | 필요 |
 
 - `dev`는 승인 없이 바로 AWS에 apply되므로, 승인하는 팀원도 PR의 plan 댓글을 꼭 확인합니다.
 - `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (dev apply는 관리자 권한 Role로 실행됨)
-- `.md` 파일과 `docs/` 폴더만 바뀐 변경은 머지 후 plan/apply를 실행하지 않습니다. PR에서는 plan이 실행됩니다.
+- 머지 후 plan/apply는 해당 클라우드 폴더(`aws/`, `azure/`)의 `.md`가 아닌 파일이 바뀌었을 때만 실행됩니다. PR에서는 폴더 안 파일이 하나라도 바뀌면 plan이 실행됩니다.
 - fork에서 올린 PR은 AWS 인증이 되지 않습니다. 이 저장소에 브랜치를 만드세요.
 
 ## 브랜치 규칙
@@ -155,7 +169,7 @@ git switch -c feature/jg
 
 terraform fmt -recursive
 git add <변경한 파일>
-git commit -m "feat: add VPC to envs/dev"
+git commit -m "feat: add VPC to aws/envs/dev"
 git push -u origin feature/jg
 ```
 
@@ -196,9 +210,9 @@ hotfix를 `main`에 머지한 뒤에는 관리자가 `main → dev` PR을 올려
 
 | 타입 | 용도 | 예시 |
 |---|---|---|
-| `feat` | 리소스·모듈·환경 추가 | `feat: add ALB module to envs/dev` |
+| `feat` | 리소스·모듈·환경 추가 | `feat: add ALB module to aws/envs/dev` |
 | `fix` | 인프라 코드 오류 수정 | `fix: correct RDS security group port` |
-| `refactor` | 동작 변화 없는 구조 변경 | `refactor: move VPC into modules/network` |
+| `refactor` | 동작 변화 없는 구조 변경 | `refactor: move VPC into aws/modules/network` |
 | `ci` | GitHub Actions, OIDC Role 변경 (관리자와 협의) | `ci: split terraform.yaml into plan, review, deploy` |
 | `docs` | README, 다이어그램 | `docs: add Windows install guide to README` |
 | `test` | 테스트 | `test: add PR check test` |
@@ -215,10 +229,10 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 |---|---|
 | `.github/workflows/` | 배포 파이프라인. job 이름은 필수 체크, `environment`는 AWS 인증 조건과 연결됨 |
 | `.github/CODEOWNERS` | PR 필수 승인자 지정 |
-| `envs/*/providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
-| `envs/*/locals.tf`의 `org`, `project`, `env` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
+| `aws/envs/*/providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
+| `aws/envs/*/locals.tf`의 `org`, `project`, `env` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
 | `.terraform-version` | 워크플로의 Terraform 버전과 같아야 함 |
-| `envs/*/.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
+| `aws/envs/*/.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
 | `.gitignore`, `.gitattributes` | 비밀 파일 유출 방지, 줄바꿈(LF) 통일 |
 
 ### AWS에서 건드리지 말 것
@@ -251,7 +265,7 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 ```text
 terraform fmt -recursive
 
-cd envs/dev
+cd aws/envs/dev
 terraform init -backend=false
 terraform validate
 
@@ -264,7 +278,7 @@ terraform validate
 
 ### tflint
 
-CI는 validate 다음에 tflint를 실행합니다. 없는 인스턴스 타입 같은 **error**가 있으면 PR이 실패하므로, PR 전에 로컬에서 확인하는 것을 권장합니다. 설정은 저장소 루트의 `.tflint.hcl` 하나를 공통으로 씁니다.
+CI는 validate 다음에 tflint를 실행합니다. 없는 인스턴스 타입 같은 **error**가 있으면 PR이 실패하므로, PR 전에 로컬에서 확인하는 것을 권장합니다. 설정은 클라우드 폴더마다 있습니다. (`aws/.tflint.hcl`, `azure/.tflint.hcl`)
 
 설치 (한 번만, CI와 같은 **v0.66.0** 이상):
 
@@ -294,23 +308,24 @@ WSL에서 쓸 때:
 
 - WSL 안에서는 위 **Linux 설치**를 씁니다. Windows에 winget으로 깐 `tflint.exe`와 WSL의 `tflint`는 별개이며, 플러그인 폴더(`~/.tflint.d`)도 따로라서 각각 `--init`이 필요합니다.
 - 저장소는 WSL 홈(`~/...`)에 clone하는 것을 권장합니다. `/mnt/c/...`(Windows 드라이브)에서도 동작하지만 느립니다.
-- Windows와 WSL에서 같은 폴더를 번갈아 쓰면 `.terraform/`이 섞여 오류가 날 수 있습니다. 한쪽에서만 작업하거나, 바꿀 때 `envs/*/.terraform`을 지우고 `init`을 다시 합니다.
+- Windows와 WSL에서 같은 폴더를 번갈아 쓰면 `.terraform/`이 섞여 오류가 날 수 있습니다. 한쪽에서만 작업하거나, 바꿀 때 `aws/envs/*/.terraform`을 지우고 `init`을 다시 합니다.
 - 줄바꿈은 `.gitattributes`로 LF로 고정돼 있으니 `git config core.autocrlf`를 따로 바꾸지 않습니다.
 
-실행 (**저장소 루트에서**, macOS·Linux·WSL 터미널 / Windows PowerShell 공통):
+실행 (**`aws/` 폴더에서**, macOS·Linux·WSL 터미널 / Windows PowerShell 공통. azure는 `azure/`에서):
 
 ```text
+cd aws
 tflint --init --config "$PWD/.tflint.hcl"
 tflint --recursive --config "$PWD/.tflint.hcl"
 ```
 
-- `--init`은 AWS 규칙 플러그인을 내려받습니다. 처음 한 번, 그리고 `.tflint.hcl`의 플러그인 버전이 바뀌었을 때 다시 실행합니다.
+- `--init`은 AWS(azure는 azurerm) 규칙 플러그인을 내려받습니다. 처음 한 번, 그리고 `.tflint.hcl`의 플러그인 버전이 바뀌었을 때 다시 실행합니다.
 - `--recursive`로 `envs/*`, `modules/*`를 모두 검사합니다. `--config`는 꼭 절대 경로(`$PWD/...`)로 줍니다. (하위 폴더에서는 상대 경로를 못 찾음)
 - CI는 **error만** 실패 처리하고 warning(미사용 변수 등)은 로그에만 남깁니다. 로컬에서는 warning도 표시되니 가능하면 같이 고칩니다.
 
 ### Provider 변경
 
-관리자와 협의한 뒤 `envs/dev`, `envs/prod` **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
+관리자와 협의한 뒤 `aws/envs/dev`, `aws/envs/prod` **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
 
 ```text
 terraform init -backend=false -upgrade
