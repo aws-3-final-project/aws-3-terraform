@@ -1,0 +1,60 @@
+name: azure-plan
+
+# 재사용 워크플로: azure-review.yaml(PR) / azure-deploy.yaml(push)이 호출함. 구조는 aws-plan.yaml 과 동일
+# [대기] Azure 인증 준비 전에는 호출하는 쪽에서 AZURE_ENABLED 로 막혀 있음
+# 인증: Entra ID Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
+on:
+  workflow_call:
+    inputs:
+      env:
+        description: "plan 할 환경 (azure/envs/ 아래 폴더 이름: dev, prod)"
+        type: string
+        required: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Azure OIDC
+      contents: read
+    defaults:
+      run:
+        working-directory: azure/envs/${{ inputs.env }}
+    # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
+    #   AZURE_PLAN_CLIENT_ID: 읽기 전용 앱 (plan) / AZURE_CLIENT_ID: 쓰기 앱 (apply, azure-deploy.yaml)
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true" # state 저장소도 Entra ID 로 접근 (Storage Account 키 사용 안 함)
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+
+      # 읽기 전용 앱이라 state 잠금(blob lease)을 못 걸 수 있음 -> -lock=false (aws 와 동일)
+      - name: terraform plan (${{ inputs.env }})
+        run: |
+          terraform init -input=false -lockfile=readonly
+          terraform plan -input=false -lock=false -no-color -out=tfplan
+          terraform show -no-color tfplan > plan.txt
+
+      - name: Upload plan.txt
+        uses: actions/upload-artifact@v7
+        with:
+          name: plan-txt-azure-${{ inputs.env }}
+          path: azure/envs/${{ inputs.env }}/plan.txt
+          retention-days: 1
+
+      # PR 에서는 올리지 않음 (apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
+      - name: Upload tfplan
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan-azure-${{ inputs.env }}
+          path: azure/envs/${{ inputs.env }}/tfplan
+          retention-days: 1

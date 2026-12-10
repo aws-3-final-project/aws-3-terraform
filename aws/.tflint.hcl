@@ -1,9 +1,10 @@
-# tflint 설정 (저장소 전체 공통)
-# CI: tflint --recursive --config "$(pwd)/.tflint.hcl"
-# 로컬: 저장소 루트에서 tflint --init 후 위와 같은 명령 실행
+# tflint 설정 (aws/ 전용)
+# CI / 로컬: aws/ 폴더에서
+#   tflint --init --config "$PWD/.tflint.hcl"
+#   tflint --recursive --config "$PWD/.tflint.hcl"
 
 config {
-  # modules/ 를 불러오는 envs/* 에서 모듈 내부 값까지 검사
+  # aws/modules/ 를 불러오는 aws/envs/* 에서 모듈 내부 값까지 검사
   call_module_type = "local"
 }
 
