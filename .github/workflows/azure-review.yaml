@@ -1,0 +1,159 @@
+name: azure-review
+
+# PR 검사 (azure/): dev / main 으로 올라온 PR 마다 실행. 구조는 aws-review.yaml 과 동일
+#   azure/ 가 안 바뀐 PR 은 validate / plan 을 건너뛰고 azure-ci 만 통과 처리
+#   ruleset 필수 검사: "azure-ci" -> job 이름을 바꾸지 말 것
+#   on 에 paths 를 넣지 말 것 (aws-review.yaml 참고)
+# [대기] Azure 인증 / state 저장소 준비 전: plan / comment 는 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
+#   준비 방법은 azure-bootstrap/README.md (로컬 전용) 참고
+on:
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: azure-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # azure/ 관련 파일이 바뀌었는지 확인
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read # PR 변경 파일 목록 조회
+    outputs:
+      azure: ${{ steps.filter.outputs.azure }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            azure:
+              - "azure/**"
+              - ".github/workflows/azure-*.yaml"
+
+  # 문법 / 린트 / 보안 검사 (Azure 인증 불필요 -> 대기 중에도 실행)
+  validate:
+    name: validate
+    needs: changes
+    if: needs.changes.outputs.azure == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff azure
+
+      # .tf 파일이 아직 없는 환경은 건너뜀
+      - name: terraform validate (all envs)
+        run: |
+          for dir in azure/envs/*/; do
+            if ! compgen -G "$dir*.tf" > /dev/null; then
+              echo "skip $dir (.tf 없음)"
+              continue
+            fi
+            echo "::group::validate $dir"
+            terraform -chdir="$dir" init -input=false -backend=false -lockfile=readonly
+            terraform -chdir="$dir" validate -no-color
+            rm -rf "$dir/.terraform"
+            echo "::endgroup::"
+          done
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+
+      - name: tflint
+        working-directory: azure
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # 플러그인 다운로드 시 rate limit 회피
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl" --format compact --minimum-failure-severity=error
+
+      # 경고만 표시하고 PR 은 막지 않음 (exit-code 0). SHA 고정 = v0.36.0
+      - name: trivy config scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: azure
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+          hide-progress: true
+
+  # azure-plan.yaml 호출 [대기: AZURE_ENABLED]
+  plan:
+    name: plan
+    needs: changes
+    if: needs.changes.outputs.azure == 'true' && vars.AZURE_ENABLED == 'true'
+    permissions:
+      id-token: write # Azure OIDC (읽기 전용 앱)
+      contents: read
+    uses: ./.github/workflows/azure-plan.yaml
+    with:
+      env: ${{ github.base_ref == 'main' && 'prod' || 'dev' }}
+
+  # plan 결과를 PR 댓글로. 마커가 aws 와 달라(terraform-plan:azure-<env>) 댓글이 따로 유지됨
+  comment:
+    name: comment
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      TF_ENV: ${{ github.base_ref == 'main' && 'prod' || 'dev' }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan-txt-azure-${{ env.TF_ENV }}
+
+      - name: Comment plan on PR
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const env = process.env.TF_ENV;
+            const marker = `<!-- terraform-plan:azure-${env} -->`;
+            let plan = fs.readFileSync('plan.txt', 'utf8');
+            if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n... (truncated)';
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = `${marker}\n### Terraform plan - azure / ${env}\n커밋 \`${sha}\` 기준 ([실행 로그](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}))\n\`\`\`hcl\n${plan}\n\`\`\``;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const prev = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+
+            if (prev) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+  # ruleset 필수 검사. success / skipped -> 통과, failure / cancelled -> 실패
+  ci:
+    name: azure-ci
+    needs: [changes, validate, plan, comment]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: 결과 확인
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job 결과: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::실패한 job 이 있음 ($r)"; exit 1 ;;
+            esac
+          done

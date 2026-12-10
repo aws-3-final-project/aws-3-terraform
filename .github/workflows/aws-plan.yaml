@@ -1,13 +1,12 @@
-name: plan
+name: aws-plan
 
-# 재사용 워크플로: 직접 실행되지 않고 review.yaml(PR) / deploy.yaml(push)이 호출함
-#   호출한 쪽 job 이름이 앞에 붙어 검사 이름이 "plan / plan" 이 됨 (ruleset 필수 검사)
-#   -> 아래 job 이름(plan)과 호출하는 쪽 job 이름(plan)을 바꾸지 말 것
+# 재사용 워크플로: 직접 실행되지 않고 aws-review.yaml(PR) / aws-deploy.yaml(push)이 호출함
+#   artifact 이름에 클라우드를 붙임 (plan-txt-aws-dev, tfplan-aws-prod) -> azure 와 겹치지 않게
 on:
   workflow_call:
     inputs:
       env:
-        description: "plan 할 환경 (envs/ 아래 폴더 이름: dev, prod)"
+        description: "plan 할 환경 (aws/envs/ 아래 폴더 이름: dev, prod)"
         type: string
         required: true
 
@@ -15,13 +14,13 @@ jobs:
   plan:
     name: plan
     runs-on: ubuntu-latest # linux/amd64
-    # 호출한 job 의 권한보다 넓힐 수 없음 (review.yaml / deploy.yaml 의 plan job 에서 같은 권한을 줌)
+    # 호출한 job 의 권한보다 넓힐 수 없음 (aws-review.yaml / aws-deploy.yaml 의 plan job 에서 같은 권한을 줌)
     permissions:
       id-token: write # AWS OIDC
       contents: read
     defaults:
       run:
-        working-directory: envs/${{ inputs.env }}
+        working-directory: aws/envs/${{ inputs.env }}
     steps:
       - uses: actions/checkout@v7
 
@@ -30,7 +29,7 @@ jobs:
           terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
 
       # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
-      #   AWS_PLAN_ROLE_ARN: 읽기 전용 (plan) / AWS_ROLE_ARN: 쓰기 (apply, deploy.yaml)
+      #   AWS_PLAN_ROLE_ARN: 읽기 전용 (plan) / AWS_ROLE_ARN: 쓰기 (apply, aws-deploy.yaml)
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
@@ -45,20 +44,20 @@ jobs:
           terraform plan -input=false -lock=false -no-color -out=tfplan
           terraform show -no-color tfplan > plan.txt
 
-      # 사람이 읽는 plan 결과 -> review.yaml 의 comment job 이 PR 댓글로 사용
+      # 사람이 읽는 plan 결과 -> aws-review.yaml 의 comment job 이 PR 댓글로 사용
       - name: Upload plan.txt
         uses: actions/upload-artifact@v7
         with:
-          name: plan-txt-${{ inputs.env }}
-          path: envs/${{ inputs.env }}/plan.txt
+          name: plan-txt-aws-${{ inputs.env }}
+          path: aws/envs/${{ inputs.env }}/plan.txt
           retention-days: 1
 
-      # 실행용 plan 파일 -> deploy.yaml 의 apply job 이 그대로 apply
+      # 실행용 plan 파일 -> aws-deploy.yaml 의 apply job 이 그대로 apply
       # PR 에서는 올리지 않음 (apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
       - name: Upload tfplan
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: tfplan-${{ inputs.env }}
-          path: envs/${{ inputs.env }}/tfplan
+          name: tfplan-aws-${{ inputs.env }}
+          path: aws/envs/${{ inputs.env }}/tfplan
           retention-days: 1
