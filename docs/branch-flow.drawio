@@ -72,7 +72,7 @@
         <mxCell id="awsDev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;envs/dev&lt;/b&gt;&lt;br&gt;kdt6-aws3-final-dev-*&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;state: aws-3-terraform/dev/terraform.tfstate&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="220" x="370" y="550" as="geometry" />
         </mxCell>
-        <mxCell id="awsProd" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;b&gt;envs/prod&lt;/b&gt;&lt;br&gt;kdt6-aws3-final-prod-*&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;state: aws-3-terraform/terraform.tfstate&lt;/font&gt;" vertex="1">
+        <mxCell id="awsProd" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;b&gt;envs/prod&lt;/b&gt;&lt;br&gt;kdt6-aws3-final-prod-*&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;state: aws-3-terraform/prod/terraform.tfstate&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="220" x="730" y="550" as="geometry" />
         </mxCell>
         <mxCell id="ead2" edge="1" parent="1" source="applyDev" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" target="awsDev">

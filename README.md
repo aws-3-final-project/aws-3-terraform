@@ -7,7 +7,7 @@ AWS 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 Gi
 ```text
 envs/
   dev/    개발 환경 (state: aws-3-terraform/dev/terraform.tfstate)
-  prod/   운영 환경 (state: aws-3-terraform/terraform.tfstate)
+  prod/   운영 환경 (state: aws-3-terraform/prod/terraform.tfstate)
 modules/  dev/prod 공통 모듈
 ```
 
