@@ -5,7 +5,7 @@ name: azure-review
 #   ruleset 필수 검사: "azure-ci" -> job 이름을 바꾸지 말 것
 #   on 에 paths 를 넣지 말 것 (aws-review.yaml 참고)
 # [대기] Azure 인증 / state 저장소 준비 전: plan / comment 는 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
-#   준비 방법은 azure-bootstrap/README.md (로컬 전용) 참고
+#   준비 방법은 aws-3-bootstrap/README.md 의 azure-bootstrap 항목 (로컬 전용) 참고
 on:
   pull_request:
     branches: [dev, main]
