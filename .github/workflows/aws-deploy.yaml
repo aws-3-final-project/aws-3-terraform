@@ -1,8 +1,8 @@
 name: aws-deploy
 
 # 브랜치 = 환경
-#   dev  브랜치 push -> aws/envs/dev  (development, 자동 apply)
-#   main 브랜치 push -> aws/envs/prod (production, 승인 후 apply)
+#   dev  브랜치 push -> aws/envs/dev  plan 만 (apply 안 함)
+#   main 브랜치 push -> aws/envs/prod plan -> 승인 -> apply (production)
 # dev / main 은 PR 로만 머지되므로 fmt / validate 는 aws-review.yaml 에서 이미 통과한 상태
 # push 는 필수 검사가 아니라 on.paths 로 걸러도 됨: aws/ 가 안 바뀐 push(azure 만, 문서만)는 실행 안 함
 on:
@@ -24,7 +24,7 @@ concurrency:
 permissions: {}
 
 jobs:
-  # aws-plan.yaml 호출 -> tfplan-aws-<env> artifact 업로드
+  # aws-plan.yaml 호출 -> main 이면 tfplan-aws-prod artifact 업로드
   plan:
     name: plan
     permissions:
@@ -34,21 +34,21 @@ jobs:
     with:
       env: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
 
-  # dev push -> development (자동) / main push -> production (승인 후)
+  # main push 에서만 실행. dev push 는 plan 에서 끝남 (dev 환경은 만들지 않음)
   apply:
-    name: apply (${{ github.ref_name == 'main' && 'prod' || 'dev' }})
+    name: apply (prod)
     needs: plan
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       id-token: write # AWS OIDC (쓰기 Role)
       contents: read
     # Settings > Environments
-    #   development: 승인자 없음, 배포 브랜치 dev
-    #   production : Required reviewers, 배포 브랜치 main
-    # AWS_ROLE_ARN 의 신뢰 정책이 environment 이름으로 제한됨 (aws-bootstrap/variables.tf apply_environments)
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    #   production: Required reviewers, 배포 브랜치 main
+    # AWS_ROLE_ARN 의 신뢰 정책이 environment 이름으로 제한됨 (aws-3-bootstrap 의 aws-bootstrap/variables.tf apply_environments)
+    environment: production
     env:
-      TF_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      TF_ENV: prod
     defaults:
       run:
         working-directory: aws/envs/${{ env.TF_ENV }}

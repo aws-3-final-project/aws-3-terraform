@@ -1,8 +1,8 @@
 name: azure-deploy
 
 # 브랜치 = 환경 (aws-deploy.yaml 과 동일)
-#   dev  브랜치 push -> azure/envs/dev  (development, 자동 apply)
-#   main 브랜치 push -> azure/envs/prod (production, 승인 후 apply)
+#   dev  브랜치 push -> azure/envs/dev  plan 만 (apply 안 함)
+#   main 브랜치 push -> azure/envs/prod plan -> 승인 -> apply (production)
 # [대기] Azure 인증 / state 저장소 준비 전: 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
 on:
   push:
@@ -31,17 +31,19 @@ jobs:
     with:
       env: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
 
+  # main push 에서만 실행 (aws-deploy.yaml 과 동일)
   apply:
-    name: apply (${{ github.ref_name == 'main' && 'prod' || 'dev' }})
+    name: apply (prod)
     needs: plan
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       id-token: write # Azure OIDC (쓰기 앱)
       contents: read
     # aws 와 같은 environment 사용. 쓰기 앱의 Federated Credential subject 를 environment 로 제한
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    environment: production
     env:
-      TF_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      TF_ENV: prod
       ARM_USE_OIDC: "true"
       ARM_USE_AZUREAD: "true"
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}

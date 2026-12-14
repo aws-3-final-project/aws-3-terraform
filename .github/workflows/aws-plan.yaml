@@ -53,9 +53,9 @@ jobs:
           retention-days: 1
 
       # 실행용 plan 파일 -> aws-deploy.yaml 의 apply job 이 그대로 apply
-      # PR 에서는 올리지 않음 (apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
+      # main push 에서만 올림 (PR / dev push 는 apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
       - name: Upload tfplan
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref_name == 'main'
         uses: actions/upload-artifact@v7
         with:
           name: tfplan-aws-${{ inputs.env }}
