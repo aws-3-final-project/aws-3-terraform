@@ -1,13 +1,13 @@
 # aws-3-terraform
 
-AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **배포는 GitHub Actions로만 합니다.**
+AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **팀 계정 배포는 GitHub Actions로만 합니다.**
 
 ## 폴더 구조
 
 ```text
 aws/
   envs/
-    dev/      개발 환경 (state: S3 aws-3-terraform/dev/terraform.tfstate)
+    dev/      검증용. plan만 하고 팀 계정에는 만들지 않음 (state: S3 aws-3-terraform/dev/terraform.tfstate, 비어 있음)
     prod/     운영 환경 (state: S3 aws-3-terraform/prod/terraform.tfstate)
   modules/    dev/prod 공통 모듈
   .tflint.hcl
@@ -21,8 +21,9 @@ azure/        (대기) aws/ 와 같은 구조. 인증, state 저장소 준비 �
 - 아래 설명은 `aws/` 기준이며 `azure/`도 같은 규칙을 따릅니다.
 - 리소스는 `aws/modules/<이름>`에 모듈로 만들고, `aws/envs/dev`와 `aws/envs/prod`의 `main.tf`에서 각각 불러씁니다. (`source = "../../modules/<이름>"`)
 - 환경마다 달라야 하는 값(사양, CIDR, 개수 등)은 모듈 변수로 받아 `aws/envs/*`에서 넘깁니다.
-- dev와 prod는 같은 AWS 계정을 씁니다. 이름은 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙여 겹치지 않게 합니다.
-- 새 리소스는 먼저 dev에 넣어 확인한 뒤 prod에 추가하는 것을 권장합니다.
+- 팀 AWS 계정에는 prod만 만듭니다. 리소스 이름에는 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙입니다.
+- 리소스는 `aws/envs/dev`와 `aws/envs/prod`에 같이 넣습니다. `dev` PR은 dev만 plan하므로, dev에 없는 리소스는 `dev → main` PR에서야 plan됩니다.
+- 직접 만들어 확인하고 싶으면 [본인 계정에서 테스트](#본인-계정에서-테스트)를 따릅니다.
 
 ### 다른 Region에 리소스 만들기
 
@@ -82,11 +83,11 @@ module "cdn_cert" {
 
 | 브랜치 | 배포 대상 | apply |
 |---|---|---|
-| `dev` | `aws/envs/dev`, `azure/envs/dev` | 머지 즉시 자동 (`development` environment) |
+| `dev` | 없음 (`aws/envs/dev`, `azure/envs/dev`를 plan만) | 하지 않음 |
 | `main` | `aws/envs/prod`, `azure/envs/prod` | 관리자(@milk024) 승인 후 (`production` environment) |
 
 ```text
-feature/* ──PR──▶ dev  ──▶ <cloud>/envs/dev  plan → apply (자동)
+feature/* ──PR──▶ dev  ──▶ <cloud>/envs/dev  plan (apply 없음)
                    │
                    └──PR──▶ main ──▶ <cloud>/envs/prod plan → 승인 → apply
 hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
@@ -96,7 +97,7 @@ hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 |---|---|---|
 | validate, plan | CI (PR마다, `aws-review` / `azure-review`) | fmt, validate, tflint, trivy 검사 후, PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
 | 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
-| apply (dev) | CI (`dev` 머지 후, `aws-deploy` / `azure-deploy`) | plan 후 승인 없이 자동 실행 |
+| plan (dev) | CI (`dev` 머지 후, `aws-deploy` / `azure-deploy`) | plan까지만 실행. apply 없음 |
 | apply (prod) | CI (`main` 머지 후, `aws-deploy` / `azure-deploy`) | plan 후 관리자 승인을 받고 실행 |
 
 CI 워크플로는 `.github/workflows/`에 클라우드별로 3개씩 있습니다. (`aws-*`, `azure-*`, 구조 동일)
@@ -108,24 +109,24 @@ PR   ─▶ aws-review.yaml ─┬─ changes    aws/ 변경 여부 확인
                          ├─ comment    plan 결과를 PR 댓글로
                          └─ aws-ci     위 결과를 모은 필수 검사 (항상 실행)
 push ─▶ aws-deploy.yaml ─┬─ plan ─────▶ aws-plan.yaml (읽기 전용 Role)
-                         └─ apply      environment 통과 후 쓰기 Role로 apply
+                         └─ apply      main만. production 승인 후 쓰기 Role로 apply
 ```
 
 | 파일 | 실행 시점 | 역할 |
 |---|---|---|
 | `aws-review.yaml` | `dev`, `main`으로 PR | PR 검사. `aws/`가 바뀌었을 때만 validate, plan. 필수 검사 `aws-ci`를 만듦 |
 | `aws-plan.yaml` | 직접 실행되지 않음 (review, deploy가 호출) | `terraform plan` 후 결과를 artifact로 업로드 |
-| `aws-deploy.yaml` | `dev`, `main`에 push (머지), `aws/`가 바뀐 경우만 | plan 후 apply |
+| `aws-deploy.yaml` | `dev`, `main`에 push (머지), `aws/`가 바뀐 경우만 | `dev`는 plan만, `main`은 plan 후 승인을 받아 apply |
 | `azure-*.yaml` | 위와 동일 (`azure/` 기준) | 필수 검사 `azure-ci`. 인증 준비 전이라 plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 (대기) |
 
 - 필수 검사를 `aws-ci`, `azure-ci` 하나씩으로 모은 이유: 경로에 따라 job이 건너뛰어져도(skipped) 필수 검사는 항상 결과가 남아야 머지가 막히지 않기 때문입니다.
-- artifact(`tfplan-aws-dev`), PR 댓글(`terraform-plan:aws-dev`), 동시 실행 그룹(`deploy-aws-dev`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
+- artifact(`tfplan-aws-prod`), PR 댓글(`terraform-plan:aws-dev`), 동시 실행 그룹(`deploy-aws-dev`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
 
 - `aws/envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
 - `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
 - 팀원은 `dev`, `main`에 직접 push할 수 없습니다. 모두 PR로 머지합니다.
 
-| 보호 규칙 | `dev` (테스트용, 느슨하게) | `main` (운영, 엄격하게) |
+| 보호 규칙 | `dev` (검증용, 느슨하게) | `main` (운영, 엄격하게) |
 |---|---|---|
 | 직접 push, force push, 브랜치 삭제 | 금지 | 금지 |
 | 필수 검사 `aws-ci`, `azure-ci` | 통과 필요 | 통과 필요 |
@@ -133,8 +134,9 @@ push ─▶ aws-deploy.yaml ─┬─ plan ─────▶ aws-plan.yaml (읽
 | 승인 후 커밋 추가 시 | 승인 유지 | 승인 취소, 다시 받아야 함 |
 | 대상 브랜치 최신 반영 | 필요 | 필요 |
 
-- `dev`는 승인 없이 바로 AWS에 apply되므로, 승인하는 팀원도 PR의 plan 댓글을 꼭 확인합니다.
-- `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (dev apply는 관리자 권한 Role로 실행됨)
+- 팀 계정의 dev state는 비어 있어 **dev plan은 항상 전체가 `create`로** 나옵니다. 기존 리소스의 변경·삭제는 `dev → main` PR의 prod plan에서 확인합니다.
+- plan은 권한, 할당량, 이름 중복처럼 apply할 때 나는 오류를 잡지 못합니다. 큰 변경은 머지 전에 [본인 계정에서 테스트](#본인-계정에서-테스트)하는 것을 권장합니다.
+- `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (apply는 관리자 권한 Role로 실행됨)
 - 머지 후 plan/apply는 해당 클라우드 폴더(`aws/`, `azure/`)의 `.md`가 아닌 파일이 바뀌었을 때만 실행됩니다. PR에서는 폴더 안 파일이 하나라도 바뀌면 plan이 실행됩니다.
 - fork에서 올린 PR은 AWS 인증이 되지 않습니다. 이 저장소에 브랜치를 만드세요.
 
@@ -247,7 +249,8 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 
 ### 하면 안 되는 일
 
-- **로컬에서 `terraform apply` / `destroy` 실행**
+- **팀 계정에 로컬에서 `terraform apply` / `destroy` 실행** ([본인 계정에서 테스트](#본인-계정에서-테스트)는 가능)
+- 팀 state 버킷(`kdt6-aws3-final-tfstate-*`)에 연결한 채로 로컬 apply. dev state도 마찬가지
 - 협의 없이 `terraform state` 변경 명령, `import`, `force-unlock` 실행
 - `dev`, `main` 직접 push, force push
 - plan을 확인하지 않고 승인·머지 (특히 `destroy`, `must be replaced`)
@@ -274,7 +277,40 @@ terraform init -backend=false
 terraform validate
 ```
 
-로컬에서 AWS plan을 돌릴 필요는 없습니다. PR을 올리면 CI가 실행합니다.
+팀 계정 plan은 로컬에서 돌릴 필요가 없습니다. PR을 올리면 CI가 실행합니다.
+
+### 본인 계정에서 테스트
+
+dev 환경은 팀 계정에 만들지 않습니다. 실제로 만들어 보고 싶으면 **본인 AWS 계정**에서, state를 **로컬 파일**에 저장해 실행합니다. 팀 dev state는 비어 있어 받아 올 내용이 없고, 여기에 연결한 채 apply하면 본인 계정의 리소스가 팀 state에 기록됩니다.
+
+1. 본인 계정인지 확인합니다. `852138520988`(팀 계정)이 나오면 멈춥니다.
+
+   ```text
+   aws sts get-caller-identity --query Account --output text
+   ```
+
+2. `aws/envs/dev/backend_override.tf`를 만듭니다. `.gitignore`에 있어 커밋되지 않습니다.
+
+   ```hcl
+   terraform {
+     backend "local" {}
+   }
+   ```
+
+3. 실행하고, 확인이 끝나면 **반드시 지웁니다.** 비용은 본인 계정에 청구됩니다.
+
+   ```text
+   cd aws/envs/dev
+   terraform init -reconfigure
+   terraform plan
+   terraform apply
+
+   terraform destroy
+   ```
+
+4. 다 쓴 뒤 `backend_override.tf`와 로컬 `terraform.tfstate*`를 지웁니다. `destroy`가 끝나기 전에 state를 지우면 남은 리소스를 Terraform으로 지울 수 없습니다.
+
+- `aws/envs/prod`에서는 하지 않습니다.
 
 ### tflint
 
@@ -338,4 +374,4 @@ terraform providers lock -platform=darwin_arm64 -platform=windows_amd64 -platfor
 - [ ] `terraform fmt`, `validate`, `tflint`를 통과했다
 - [ ] 비밀 값이 없다
 - [ ] 커밋 메시지와 PR 제목이 [커밋 메시지](#커밋-메시지) 형식을 따른다
-- [ ] PR의 dev, prod plan에 의도하지 않은 변경·삭제가 없다
+- [ ] PR의 plan 댓글에 의도하지 않은 변경·삭제가 없다
