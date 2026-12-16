@@ -6,24 +6,63 @@ AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **팀 
 
 ```text
 aws/
-  envs/
-    dev/      검증용. plan만 하고 팀 계정에는 만들지 않음 (state: S3 aws-3-terraform/dev/terraform.tfstate, 비어 있음)
-    prod/     운영 환경 (state: S3 aws-3-terraform/prod/terraform.tfstate)
-  modules/    dev/prod 공통 모듈
+  infra/        폴더 하나 = state 하나. 여기서 plan / apply (환경은 운영(prod) 하나)
+    shared/     ECR
+    network/    VPC, 서브넷, 라우팅, NAT, VPC Endpoint
+    platform/   EKS, 노드 IAM (리소스 추가 전)
+    database/   RDS, RDS Proxy (리소스 추가 전)
+    */modules/  위 4개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
   .tflint.hcl
-azure/        (대기) aws/ 와 같은 구조. 인증, state 저장소 준비 후 사용
-  envs/{dev,prod}/
-  modules/
+azure/          (대기) aws/와 같은 구조. 인증, state 저장소 준비 후 사용
+  infra/{shared,network,platform,database}/modules/
   .tflint.hcl
 ```
 
 - 클라우드별로 폴더와 CI가 나뉩니다. `aws/`만 바꾼 PR은 `aws-*` 워크플로만, `azure/`만 바꾼 PR은 `azure-*` 워크플로만 실제로 검사합니다.
-- 아래 설명은 `aws/` 기준이며 `azure/`도 같은 규칙을 따릅니다.
-- 리소스는 `aws/modules/<이름>`에 모듈로 만들고, `aws/envs/dev`와 `aws/envs/prod`의 `main.tf`에서 각각 불러씁니다. (`source = "../../modules/<이름>"`)
-- 환경마다 달라야 하는 값(사양, CIDR, 개수 등)은 모듈 변수로 받아 `aws/envs/*`에서 넘깁니다.
-- 팀 AWS 계정에는 prod만 만듭니다. 리소스 이름에는 `local.namespace`(`kdt6-aws3-final-dev` / `-prod`)를 붙입니다.
-- 리소스는 `aws/envs/dev`와 `aws/envs/prod`에 같이 넣습니다. `dev` PR은 dev만 plan하므로, dev에 없는 리소스는 `dev → main` PR에서야 plan됩니다.
-- 직접 만들어 확인하고 싶으면 [본인 계정에서 테스트](#본인-계정에서-테스트)를 따릅니다.
+- 아래 설명은 `aws/` 기준이며 `azure/`도 구조와 배포 순서가 같습니다. 다른 점은 [Azure](#azure-대기)에 있습니다.
+- 리소스는 `aws/infra/<영역>/modules/<이름>`에 모듈로 만들고, 그 영역의 `main.tf`에서 불러씁니다. (`source = "./modules/<이름>"`)
+- 다른 영역의 `modules/`는 불러쓰지 않습니다. 여러 영역에서 같이 쓸 모듈이 생기면 그것만 `aws/modules/<이름>`에 둡니다.
+- 이미 배포된 모듈은 `module "network"` 같은 이름을 바꾸지 않습니다. 이름이 바뀌면 리소스를 삭제하고 다시 만드는 plan이 나옵니다.
+- 리소스 이름에는 `local.namespace`(`kdt6-aws3-final-prod`)를 붙입니다.
+- 팀 AWS 계정에는 운영 환경만 만듭니다. 직접 만들어 확인하고 싶으면 [본인 계정에서 테스트](#본인-계정에서-테스트)를 따릅니다.
+
+### State 분리
+
+한 번의 변경이 미치는 범위를 해당 영역으로 줄이려고 state를 나눴습니다. 예를 들어 `platform`을 apply해도 VPC는 바뀌지 않습니다.
+
+| 영역 | state key (`kdt6-aws3-final-tfstate-852138520988` 버킷) | 먼저 있어야 하는 것 |
+|---|---|---|
+| `shared` | `aws-3-terraform/prod/shared/terraform.tfstate` | 없음 |
+| `network` | `aws-3-terraform/prod/terraform.tfstate` (나누기 전 key를 그대로 사용) | 없음 |
+| `platform` | `aws-3-terraform/prod/platform/terraform.tfstate` | `network` |
+| `database` | `aws-3-terraform/prod/database/terraform.tfstate` | `network` |
+
+다른 영역의 값은 `module.*`로 참조할 수 없습니다. `network`가 `outputs.tf`로 내보낸 값을 `terraform_remote_state`로 읽습니다. (`platform`, `database`의 `datasources.tf`에 이미 있음)
+
+```hcl
+# aws/infra/platform/main.tf
+module "eks" {
+  source     = "./modules/eks"
+  namespace  = local.namespace
+  subnet_ids = data.terraform_remote_state.network.outputs.private_app_subnet_ids
+}
+```
+
+- **새 output은 먼저 운영에 반영해야 합니다.** `network`에 output을 추가하는 PR을 `main`까지 머지해 apply한 뒤, 그 값을 쓰는 PR을 올립니다. 한 PR에 같이 넣으면 output이 아직 state에 없어 `platform`, `database`의 plan이 실패합니다.
+- **`platform`과 `database`는 서로 참조하지 않습니다.** 서로 참조하면 어느 쪽도 먼저 만들 수 없습니다. RDS 보안 그룹은 EKS 보안 그룹 대신 `private_app_subnet_cidrs`를 허용합니다.
+- 보안 그룹과 IAM Role은 그것을 쓰는 영역에 둡니다.
+- 영역을 추가하면 `aws-review.yaml`의 `matrix.stack`과 댓글 job의 목록, `aws-deploy.yaml`의 job에도 추가합니다.
+
+### Azure (대기)
+
+저장소 변수 `AZURE_ENABLED=true`를 등록하기 전에는 문법 검사만 하고 plan/apply는 건너뜁니다.
+
+| 항목 | AWS와 다른 점 |
+|---|---|
+| state | Storage Account의 `tfstate` 컨테이너. key는 `aws-3-terraform/prod/<영역>/terraform.tfstate` |
+| Storage Account 이름 | 코드에 적지 않고 저장소 변수 `AZURE_STATE_STORAGE_ACCOUNT`로 넘김 |
+| 태그 | provider에 `default_tags`가 없어 리소스마다 `tags = local.tags`를 넘김 |
+| 네트워크 값 읽기 | `platform`, `database`의 `datasources.tf`가 주석 상태. `network`를 처음 apply한 뒤 해제 (state가 없을 때 읽으면 plan이 실패함) |
 
 ### 다른 Region에 리소스 만들기
 
@@ -39,10 +78,10 @@ resource "aws_s3_bucket" "replica" {
 }
 ```
 
-모듈 전체를 다른 Region에 둘 때 (alias provider를 `aws/envs/*/providers.tf`에 추가, 관리자와 협의):
+모듈 전체를 다른 Region에 둘 때 (alias provider를 `aws/infra/*/providers.tf`에 추가, 관리자와 협의):
 
 ```hcl
-# aws/envs/*/providers.tf
+# aws/infra/*/providers.tf
 provider "aws" {
   alias  = "use1"
   region = "us-east-1"
@@ -57,9 +96,9 @@ provider "aws" {
   }
 }
 
-# aws/envs/*/main.tf
+# aws/infra/*/main.tf
 module "cdn_cert" {
-  source    = "../../modules/acm"
+  source    = "./modules/acm"
   providers = { aws = aws.use1 }
 }
 ```
@@ -77,52 +116,51 @@ module "cdn_cert" {
 
 ## 작업 흐름
 
-브랜치가 곧 환경입니다.
-
 ![브랜치 · 배포 흐름](docs/branch-flow.png)
 
-| 브랜치 | 배포 대상 | apply |
+| 브랜치 | 역할 | apply |
 |---|---|---|
-| `dev` | 없음 (`aws/envs/dev`, `azure/envs/dev`를 plan만) | 하지 않음 |
-| `main` | `aws/envs/prod`, `azure/envs/prod` | 관리자(@milk024) 승인 후 (`production` environment) |
+| `dev` | 작업을 모으고 검증. PR마다 운영 state 기준으로 plan | 하지 않음 |
+| `main` | 운영 배포 | 변경이 있는 영역마다 관리자(@milk024) 승인 후 (`production` environment) |
 
 ```text
-feature/* ──PR──▶ dev  ──▶ <cloud>/envs/dev  plan (apply 없음)
-                   │
-                   └──PR──▶ main ──▶ <cloud>/envs/prod plan → 승인 → apply
+feature/* ──PR(4개 영역 plan)──▶ dev ──PR(4개 영역 plan)──▶ main ──▶ 영역별 plan → 승인 → apply
 hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 ```
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
-| validate, plan | CI (PR마다, `aws-review` / `azure-review`) | fmt, validate, tflint, trivy 검사 후, PR 대상이 `dev`면 dev, `main`이면 prod를 plan. 결과가 PR 댓글로 달림 |
+| validate, plan | CI (PR마다, `aws-review`) | fmt, validate, tflint, trivy 검사와 4개 영역 plan. 결과가 PR 댓글 하나로 달림 |
 | 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
-| plan (dev) | CI (`dev` 머지 후, `aws-deploy` / `azure-deploy`) | plan까지만 실행. apply 없음 |
-| apply (prod) | CI (`main` 머지 후, `aws-deploy` / `azure-deploy`) | plan 후 관리자 승인을 받고 실행 |
+| apply | CI (`main` 머지 후, `aws-deploy`) | 영역별로 다시 plan하고, 변경이 있는 영역만 승인을 받아 실행 |
 
-CI 워크플로는 `.github/workflows/`에 클라우드별로 3개씩 있습니다. (`aws-*`, `azure-*`, 구조 동일)
+`main`에 머지하면 아래 순서로 실행됩니다.
 
 ```text
-PR   ─▶ aws-review.yaml ─┬─ changes    aws/ 변경 여부 확인
-                         ├─ validate   fmt, validate, tflint, trivy (AWS 인증 없음)
-                         ├─ plan ─────▶ aws-plan.yaml (읽기 전용 Role)
-                         ├─ comment    plan 결과를 PR 댓글로
-                         └─ aws-ci     위 결과를 모은 필수 검사 (항상 실행)
-push ─▶ aws-deploy.yaml ─┬─ plan ─────▶ aws-plan.yaml (읽기 전용 Role)
-                         └─ apply      main만. production 승인 후 쓰기 Role로 apply
+aws-deploy.yaml
+  ├─ shared    plan → 승인 → apply
+  └─ network   plan → 승인 → apply
+       ├─ platform   plan → 승인 → apply
+       └─ database   plan → 승인 → apply
 ```
+
+- `platform`, `database`는 `network`의 apply가 끝난 뒤에 plan합니다. `network`가 실패하거나 승인이 거부되면 실행되지 않습니다.
+- 변경이 없는 영역은 승인을 요청하지 않고 넘어갑니다.
+- 한 번의 배포에서 승인을 여러 번 요청할 수 있습니다. **승인 전에 그 영역의 plan 로그를 확인합니다.**
+- 중간에 실패하면 실행 화면의 **Re-run failed jobs**를 쓰지 말고 **Re-run all jobs**로 다시 실행합니다. 새로 plan해서 남은 변경만 apply합니다.
 
 | 파일 | 실행 시점 | 역할 |
 |---|---|---|
 | `aws-review.yaml` | `dev`, `main`으로 PR | PR 검사. `aws/`가 바뀌었을 때만 validate, plan. 필수 검사 `aws-ci`를 만듦 |
-| `aws-plan.yaml` | 직접 실행되지 않음 (review, deploy가 호출) | `terraform plan` 후 결과를 artifact로 업로드 |
-| `aws-deploy.yaml` | `dev`, `main`에 push (머지), `aws/`가 바뀐 경우만 | `dev`는 plan만, `main`은 plan 후 승인을 받아 apply |
-| `azure-*.yaml` | 위와 동일 (`azure/` 기준) | 필수 검사 `azure-ci`. 인증 준비 전이라 plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 (대기) |
+| `aws-deploy.yaml` | `main`에 push (머지), `aws/`가 바뀐 경우만 | 영역의 실행 순서를 정하고 `aws-stack.yaml`을 호출 |
+| `aws-stack.yaml` | 직접 실행되지 않음 (deploy가 호출) | 영역 하나를 plan → 승인 → apply |
+| `aws-plan.yaml` | 직접 실행되지 않음 (review, stack이 호출) | 영역 하나를 읽기 전용 Role로 plan하고 결과를 artifact로 업로드 |
+| `azure-*.yaml` | 위 `aws-*.yaml`과 같음 (`azure/` 기준) | 구성과 순서가 같음. 필수 검사 `azure-ci`. 인증 준비 전이라 plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 (대기) |
 
 - 필수 검사를 `aws-ci`, `azure-ci` 하나씩으로 모은 이유: 경로에 따라 job이 건너뛰어져도(skipped) 필수 검사는 항상 결과가 남아야 머지가 막히지 않기 때문입니다.
-- artifact(`tfplan-aws-prod`), PR 댓글(`terraform-plan:aws-dev`), 동시 실행 그룹(`deploy-aws-dev`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
+- artifact(`tfplan-aws-network`), PR 댓글(`terraform-plan:aws`), 동시 실행 그룹(`deploy-aws-prod`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
 
-- `aws/envs/prod`를 바꾸는 작업도 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다.
+- 모든 변경은 먼저 `dev`에 머지되고, `dev → main` PR로 운영에 반영됩니다. (hotfix 제외)
 - `dev → main`, `main → dev` PR은 관리자가 올립니다. **Create a merge commit**으로 머지하고 (Squash 하면 두 브랜치 이력이 어긋나 다음 PR에서 충돌), **Delete branch를 누르지 않습니다.**
 - 팀원은 `dev`, `main`에 직접 push할 수 없습니다. 모두 PR로 머지합니다.
 
@@ -134,7 +172,7 @@ push ─▶ aws-deploy.yaml ─┬─ plan ─────▶ aws-plan.yaml (읽
 | 승인 후 커밋 추가 시 | 승인 유지 | 승인 취소, 다시 받아야 함 |
 | 대상 브랜치 최신 반영 | 필요 | 필요 |
 
-- 팀 계정의 dev state는 비어 있어 **dev plan은 항상 전체가 `create`로** 나옵니다. 기존 리소스의 변경·삭제는 `dev → main` PR의 prod plan에서 확인합니다.
+- `dev` PR의 plan도 운영 state 기준이라 실제로 바뀔 내용이 그대로 나옵니다. 다만 `dev`에 머지됐지만 아직 `main`에 반영되지 않은 변경도 함께 나옵니다.
 - plan은 권한, 할당량, 이름 중복처럼 apply할 때 나는 오류를 잡지 못합니다. 큰 변경은 머지 전에 [본인 계정에서 테스트](#본인-계정에서-테스트)하는 것을 권장합니다.
 - `.github/workflows/` 변경은 `dev`로 올리더라도 관리자와 협의합니다. (apply는 관리자 권한 Role로 실행됨)
 - 머지 후 plan/apply는 해당 클라우드 폴더(`aws/`, `azure/`)의 `.md`가 아닌 파일이 바뀌었을 때만 실행됩니다. PR에서는 폴더 안 파일이 하나라도 바뀌면 plan이 실행됩니다.
@@ -171,7 +209,7 @@ git switch -c feature/jg
 
 terraform fmt -recursive
 git add <변경한 파일>
-git commit -m "feat: add VPC to aws/envs/dev"
+git commit -m "feat: add VPC to aws/infra/network"
 git push -u origin feature/jg
 ```
 
@@ -212,9 +250,9 @@ hotfix를 `main`에 머지한 뒤에는 관리자가 `main → dev` PR을 올려
 
 | 타입 | 용도 | 예시 |
 |---|---|---|
-| `feat` | 리소스·모듈·환경 추가 | `feat: add ALB module to aws/envs/dev` |
+| `feat` | 리소스·모듈·환경 추가 | `feat: add RDS module to aws/infra/database` |
 | `fix` | 인프라 코드 오류 수정 | `fix: correct RDS security group port` |
-| `refactor` | 동작 변화 없는 구조 변경 | `refactor: move VPC into aws/modules/network` |
+| `refactor` | 동작 변화 없는 구조 변경 | `refactor: split network module files` |
 | `ci` | GitHub Actions, OIDC Role 변경 (관리자와 협의) | `ci: split terraform.yaml into plan, review, deploy` |
 | `docs` | README, 다이어그램 | `docs: add Windows install guide to README` |
 | `test` | 테스트 | `test: add PR check test` |
@@ -231,10 +269,10 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 |---|---|
 | `.github/workflows/` | 배포 파이프라인. job 이름은 필수 체크, `environment`는 AWS 인증 조건과 연결됨 |
 | `.github/CODEOWNERS` | PR 필수 승인자 지정 |
-| `aws/envs/*/providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
-| `aws/envs/*/locals.tf`의 `org`, `project`, `env` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
+| `aws/infra/*/providers.tf` | backend의 `bucket`, `key`를 바꾸면 기존 state와 연결이 끊김 |
+| `aws/infra/*/locals.tf`의 `org`, `project`, `env` | 이름·태그에 쓰여 바꾸면 리소스가 변경되거나 재생성될 수 있음 |
 | `.terraform-version` | 워크플로의 Terraform 버전과 같아야 함 |
-| `aws/envs/*/.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
+| `aws/infra/*/.terraform.lock.hcl` | 직접 편집 금지. 변경은 아래 "Provider 변경" 참고 |
 | `.gitignore`, `.gitattributes` | 비밀 파일 유출 방지, 줄바꿈(LF) 통일 |
 
 ### AWS에서 건드리지 말 것
@@ -250,7 +288,7 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 ### 하면 안 되는 일
 
 - **팀 계정에 로컬에서 `terraform apply` / `destroy` 실행** ([본인 계정에서 테스트](#본인-계정에서-테스트)는 가능)
-- 팀 state 버킷(`kdt6-aws3-final-tfstate-*`)에 연결한 채로 로컬 apply. dev state도 마찬가지
+- 팀 state 버킷(`kdt6-aws3-final-tfstate-*`)에 연결한 채로 로컬 apply
 - 협의 없이 `terraform state` 변경 명령, `import`, `force-unlock` 실행
 - `dev`, `main` 직접 push, force push
 - plan을 확인하지 않고 승인·머지 (특히 `destroy`, `must be replaced`)
@@ -268,11 +306,8 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 ```text
 terraform fmt -recursive
 
-cd aws/envs/dev
-terraform init -backend=false
-terraform validate
-
-cd ../prod
+# 바꾼 영역에서 실행 (shared, network, platform, database)
+cd aws/infra/network
 terraform init -backend=false
 terraform validate
 ```
@@ -281,7 +316,7 @@ terraform validate
 
 ### 본인 계정에서 테스트
 
-dev 환경은 팀 계정에 만들지 않습니다. 실제로 만들어 보고 싶으면 **본인 AWS 계정**에서, state를 **로컬 파일**에 저장해 실행합니다. 팀 dev state는 비어 있어 받아 올 내용이 없고, 여기에 연결한 채 apply하면 본인 계정의 리소스가 팀 state에 기록됩니다.
+실제로 만들어 보고 싶으면 **본인 AWS 계정**에서, state를 **로컬 파일**에 저장해 실행합니다. 아래 override 파일 없이 실행하면 팀 운영 state에 연결되므로 **2번을 건너뛰지 않습니다.**
 
 1. 본인 계정인지 확인합니다. `852138520988`(팀 계정)이 나오면 멈춥니다.
 
@@ -289,28 +324,47 @@ dev 환경은 팀 계정에 만들지 않습니다. 실제로 만들어 보고 �
    aws sts get-caller-identity --query Account --output text
    ```
 
-2. `aws/envs/dev/backend_override.tf`를 만듭니다. `.gitignore`에 있어 커밋되지 않습니다.
+2. 테스트할 영역 폴더에 `backend_override.tf`를 만듭니다. `.gitignore`에 있어 커밋되지 않습니다.
 
    ```hcl
+   # aws/infra/network/backend_override.tf (shared도 같음)
    terraform {
      backend "local" {}
    }
    ```
 
-3. 실행하고, 확인이 끝나면 **반드시 지웁니다.** 비용은 본인 계정에 청구됩니다.
+   `platform`, `database`는 네트워크 값도 로컬 state에서 읽게 합니다.
+
+   ```hcl
+   # aws/infra/platform/backend_override.tf (database도 같음)
+   terraform {
+     backend "local" {}
+   }
+
+   data "terraform_remote_state" "network" {
+     backend = "local"
+
+     config = {
+       path = "../network/terraform.tfstate"
+     }
+   }
+   ```
+
+3. `network`부터 실행하고, 확인이 끝나면 **반드시 반대 순서로 지웁니다.** 비용은 본인 계정에 청구됩니다.
 
    ```text
-   cd aws/envs/dev
+   cd aws/infra/network
    terraform init -reconfigure
    terraform plan
    terraform apply
 
+   # platform, database를 먼저 destroy한 뒤
    terraform destroy
    ```
 
 4. 다 쓴 뒤 `backend_override.tf`와 로컬 `terraform.tfstate*`를 지웁니다. `destroy`가 끝나기 전에 state를 지우면 남은 리소스를 Terraform으로 지울 수 없습니다.
 
-- `aws/envs/prod`에서는 하지 않습니다.
+- `migration.tf`가 남아 있는 동안 `shared`는 본인 계정에서 실행할 수 없습니다. (팀 계정의 ECR을 가져오는 파일이라 실패함)
 
 ### tflint
 
@@ -344,7 +398,7 @@ WSL에서 쓸 때:
 
 - WSL 안에서는 위 **Linux 설치**를 씁니다. Windows에 winget으로 깐 `tflint.exe`와 WSL의 `tflint`는 별개이며, 플러그인 폴더(`~/.tflint.d`)도 따로라서 각각 `--init`이 필요합니다.
 - 저장소는 WSL 홈(`~/...`)에 clone하는 것을 권장합니다. `/mnt/c/...`(Windows 드라이브)에서도 동작하지만 느립니다.
-- Windows와 WSL에서 같은 폴더를 번갈아 쓰면 `.terraform/`이 섞여 오류가 날 수 있습니다. 한쪽에서만 작업하거나, 바꿀 때 `aws/envs/*/.terraform`을 지우고 `init`을 다시 합니다.
+- Windows와 WSL에서 같은 폴더를 번갈아 쓰면 `.terraform/`이 섞여 오류가 날 수 있습니다. 한쪽에서만 작업하거나, 바꿀 때 `aws/infra/*/.terraform`을 지우고 `init`을 다시 합니다.
 - 줄바꿈은 `.gitattributes`로 LF로 고정돼 있으니 `git config core.autocrlf`를 따로 바꾸지 않습니다.
 
 실행 (**`aws/` 폴더에서**, macOS·Linux·WSL 터미널 / Windows PowerShell 공통. azure는 `azure/`에서):
@@ -356,12 +410,12 @@ tflint --recursive --config "$PWD/.tflint.hcl"
 ```
 
 - `--init`은 AWS(azure는 azurerm) 규칙 플러그인을 내려받습니다. 처음 한 번, 그리고 `.tflint.hcl`의 플러그인 버전이 바뀌었을 때 다시 실행합니다.
-- `--recursive`로 `envs/*`, `modules/*`를 모두 검사합니다. `--config`는 꼭 절대 경로(`$PWD/...`)로 줍니다. (하위 폴더에서는 상대 경로를 못 찾음)
+- `--recursive`로 `infra/*`와 그 안의 `modules/*`를 모두 검사합니다. `--config`는 꼭 절대 경로(`$PWD/...`)로 줍니다. (하위 폴더에서는 상대 경로를 못 찾음)
 - CI는 **error만** 실패 처리하고 warning(미사용 변수 등)은 로그에만 남깁니다. 로컬에서는 warning도 표시되니 가능하면 같이 고칩니다.
 
 ### Provider 변경
 
-관리자와 협의한 뒤 `aws/envs/dev`, `aws/envs/prod` **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
+관리자와 협의한 뒤 `aws/infra/*` 4개 폴더 **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
 
 ```text
 terraform init -backend=false -upgrade

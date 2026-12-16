@@ -13,6 +13,11 @@ output "private_app_subnet_ids_by_az" {
   value       = { for subnet in aws_subnet.private_app : subnet.availability_zone => subnet.id }
 }
 
+output "private_app_subnet_cidrs" {
+  description = "Private Application Subnet CIDR 목록"
+  value       = [for subnet in aws_subnet.private_app : subnet.cidr_block]
+}
+
 output "private_db_subnet_ids" {
   description = "Private Database Subnet ID 목록"
   value       = [for subnet in aws_subnet.private_db : subnet.id]
