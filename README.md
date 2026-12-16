@@ -364,8 +364,6 @@ terraform validate
 
 4. 다 쓴 뒤 `backend_override.tf`와 로컬 `terraform.tfstate*`를 지웁니다. `destroy`가 끝나기 전에 state를 지우면 남은 리소스를 Terraform으로 지울 수 없습니다.
 
-- `migration.tf`가 남아 있는 동안 `shared`는 본인 계정에서 실행할 수 없습니다. (팀 계정의 ECR을 가져오는 파일이라 실패함)
-
 ### tflint
 
 CI는 validate 다음에 tflint를 실행합니다. 없는 인스턴스 타입 같은 **error**가 있으면 PR이 실패하므로, PR 전에 로컬에서 확인하는 것을 권장합니다. 설정은 클라우드 폴더마다 있습니다. (`aws/.tflint.hcl`, `azure/.tflint.hcl`)
