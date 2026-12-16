@@ -1,13 +1,13 @@
 data "aws_region" "current" {}
 
 resource "aws_vpc_endpoint" "interface" {
-  for_each = var.interface_endpoints
+  for_each = local.interface_endpoints
 
   vpc_id              = aws_vpc.this.id
   service_name        = "com.amazonaws.${data.aws_region.current.region}.${each.key}"
   vpc_endpoint_type   = "Interface"
   private_dns_enabled = true
-  subnet_ids          = [for key in var.endpoint_subnet_keys : aws_subnet.private_app[key].id]
+  subnet_ids          = [for key in local.endpoint_subnet_keys : aws_subnet.private_app[key].id]
   security_group_ids  = [aws_security_group.vpce.id]
 
   tags = {

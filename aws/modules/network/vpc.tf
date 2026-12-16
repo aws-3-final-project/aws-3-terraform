@@ -1,5 +1,5 @@
 resource "aws_vpc" "this" {
-  cidr_block       = var.vpc_cidr
+  cidr_block       = local.vpc_cidr
   instance_tenancy = "default"
 
   # EKS 및 Interface VPC Endpoint의 프라이빗 DNS 사용을 위해 활성화
