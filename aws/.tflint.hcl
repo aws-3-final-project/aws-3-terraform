@@ -4,7 +4,7 @@
 #   tflint --recursive --config "$PWD/.tflint.hcl"
 
 config {
-  # aws/modules/ 를 불러오는 aws/envs/* 에서 모듈 내부 값까지 검사
+  # aws/infra/<영역>/modules/ 를 불러오는 aws/infra/<영역> 에서 모듈 내부 값까지 검사
   call_module_type = "local"
 }
 

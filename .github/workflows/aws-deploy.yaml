@@ -1,76 +1,74 @@
 name: aws-deploy
 
-# 브랜치 = 환경
-#   dev  브랜치 push -> aws/envs/dev  plan 만 (apply 안 함)
-#   main 브랜치 push -> aws/envs/prod plan -> 승인 -> apply (production)
-# dev / main 은 PR 로만 머지되므로 fmt / validate 는 aws-review.yaml 에서 이미 통과한 상태
+# main push -> aws/infra/* 를 정해진 순서로 plan -> 승인 -> apply
+#   shared             독립
+#   network            가장 먼저
+#     ├─ platform      network 가 끝난 뒤 (network state 의 output 을 읽음)
+#     └─ database      network 가 끝난 뒤. platform 과 동시에
+# 영역(stack)마다 state 가 다르고, plan / 승인 / apply 도 따로 함 (aws-stack.yaml)
+# 항상 4개를 모두 plan 하고, 변경이 있는 영역만 승인을 요청함
+#   바뀐 폴더만 골라 실행하지 않는 이유: 대기 중이던 실행이 최신 push 로 대체되거나 이전 apply 가 실패했을 때
+#   그 변경이 빠지지 않게 하려고
+# dev push 에서는 실행 안 함: plan 은 PR 에서 aws-review.yaml 이 이미 했고, dev 환경은 만들지 않음
 # push 는 필수 검사가 아니라 on.paths 로 걸러도 됨: aws/ 가 안 바뀐 push(azure 만, 문서만)는 실행 안 함
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
     paths:
       - "aws/**"
       - "!aws/**/*.md"
       - ".github/workflows/aws-deploy.yaml"
+      - ".github/workflows/aws-stack.yaml"
       - ".github/workflows/aws-plan.yaml"
 
-# 환경별로 한 번에 하나씩 순서대로 실행 (deploy-aws-dev / deploy-aws-prod)
+# 한 번에 하나씩 순서대로 실행
 #   실행 중인 apply 는 절대 취소하지 않음. 대기 중인 실행은 더 최신 push 가 오면 그것으로 대체됨
 concurrency:
-  group: deploy-aws-${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+  group: deploy-aws-prod
   cancel-in-progress: false
 
 # 기본은 권한 없음. job 마다 필요한 권한만 줌
 permissions: {}
 
 jobs:
-  # aws-plan.yaml 호출 -> main 이면 tfplan-aws-prod artifact 업로드
-  plan:
-    name: plan
+  shared:
+    name: shared
     permissions:
-      id-token: write # AWS OIDC (읽기 전용 Role)
+      id-token: write # AWS OIDC
       contents: read
-    uses: ./.github/workflows/aws-plan.yaml
+    uses: ./.github/workflows/aws-stack.yaml
     with:
-      env: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      stack: shared
 
-  # main push 에서만 실행. dev push 는 plan 에서 끝남 (dev 환경은 만들지 않음)
-  apply:
-    name: apply (prod)
-    needs: plan
-    if: github.ref_name == 'main'
-    runs-on: ubuntu-latest
+  network:
+    name: network
     permissions:
-      id-token: write # AWS OIDC (쓰기 Role)
+      id-token: write
       contents: read
-    # Settings > Environments
-    #   production: Required reviewers, 배포 브랜치 main
-    # AWS_ROLE_ARN 의 신뢰 정책이 environment 이름으로 제한됨 (aws-3-bootstrap 의 aws-bootstrap/variables.tf apply_environments)
-    environment: production
-    env:
-      TF_ENV: prod
-    defaults:
-      run:
-        working-directory: aws/envs/${{ env.TF_ENV }}
-    steps:
-      - uses: actions/checkout@v7
+    uses: ./.github/workflows/aws-stack.yaml
+    with:
+      stack: network
 
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: 1.17.2
+  # network 가 실패하거나 승인이 거부되면 실행 안 함
+  # if 를 적는 이유: network 에 변경이 없어 안쪽 apply 가 건너뛰어져도(skipped) 이어서 실행되게
+  platform:
+    name: platform
+    needs: network
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/aws-stack.yaml
+    with:
+      stack: platform
 
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ap-northeast-2
-
-      - name: terraform init
-        run: terraform init -input=false -lockfile=readonly
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: tfplan-aws-${{ env.TF_ENV }}
-          path: aws/envs/${{ env.TF_ENV }}
-
-      - name: terraform apply
-        run: terraform apply -input=false tfplan
+  database:
+    name: database
+    needs: network
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/aws-stack.yaml
+    with:
+      stack: database

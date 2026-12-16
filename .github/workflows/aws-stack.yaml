@@ -1,0 +1,61 @@
+name: aws-stack
+
+# 재사용 워크플로: 영역(stack) 하나를 plan -> 승인 -> apply. aws-deploy.yaml 이 순서대로 호출함
+on:
+  workflow_call:
+    inputs:
+      stack:
+        description: "배포할 영역 (aws/infra/ 아래 폴더 이름)"
+        type: string
+        required: true
+
+jobs:
+  # aws-plan.yaml 호출 -> 변경이 있으면 tfplan-aws-<stack> artifact 업로드
+  plan:
+    name: plan
+    permissions:
+      id-token: write # AWS OIDC (읽기 전용 Role)
+      contents: read
+    uses: ./.github/workflows/aws-plan.yaml
+    with:
+      stack: ${{ inputs.stack }}
+
+  # 변경이 없으면 승인도 요청하지 않고 건너뜀
+  apply:
+    name: apply
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # AWS OIDC (쓰기 Role)
+      contents: read
+    # Settings > Environments
+    #   production: Required reviewers, 배포 브랜치 main
+    # AWS_ROLE_ARN 의 신뢰 정책이 environment 이름으로 제한됨 (aws-3-bootstrap 의 aws-bootstrap/variables.tf apply_environments)
+    #   이름을 바꾸면 AWS 인증이 실패하고, 없는 이름을 쓰면 승인자 없는 environment 가 자동으로 생김
+    environment: production
+    defaults:
+      run:
+        working-directory: aws/infra/${{ inputs.stack }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: terraform init
+        run: terraform init -input=false -lockfile=readonly
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan-aws-${{ inputs.stack }}
+          path: aws/infra/${{ inputs.stack }}
+
+      - name: terraform apply (${{ inputs.stack }})
+        run: terraform apply -input=false tfplan

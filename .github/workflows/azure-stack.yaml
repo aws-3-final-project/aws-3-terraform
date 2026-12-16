@@ -1,0 +1,62 @@
+name: azure-stack
+
+# 재사용 워크플로: 영역(stack) 하나를 plan -> 승인 -> apply. azure-deploy.yaml 이 순서대로 호출함
+# [대기] Azure 인증 준비 전에는 호출하는 쪽에서 AZURE_ENABLED 로 막혀 있음
+on:
+  workflow_call:
+    inputs:
+      stack:
+        description: "배포할 영역 (azure/infra/ 아래 폴더 이름)"
+        type: string
+        required: true
+
+jobs:
+  # azure-plan.yaml 호출 -> 변경이 있으면 tfplan-azure-<stack> artifact 업로드
+  plan:
+    name: plan
+    permissions:
+      id-token: write # Azure OIDC (읽기 전용 앱)
+      contents: read
+    uses: ./.github/workflows/azure-plan.yaml
+    with:
+      stack: ${{ inputs.stack }}
+
+  # 변경이 없으면 승인도 요청하지 않고 건너뜀
+  apply:
+    name: apply
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Azure OIDC (쓰기 앱)
+      contents: read
+    # aws 와 같은 environment 사용. 쓰기 앱의 Federated Credential subject 를 environment 로 제한
+    environment: production
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      STATE_STORAGE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT }}
+      TF_VAR_state_storage_account_name: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT }}
+    defaults:
+      run:
+        working-directory: azure/infra/${{ inputs.stack }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+
+      - name: terraform init
+        run: terraform init -input=false -lockfile=readonly -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan-azure-${{ inputs.stack }}
+          path: azure/infra/${{ inputs.stack }}
+
+      - name: terraform apply (${{ inputs.stack }})
+        run: terraform apply -input=false tfplan
