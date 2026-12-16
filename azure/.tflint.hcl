@@ -4,7 +4,7 @@
 #   tflint --recursive --config "$PWD/.tflint.hcl"
 
 config {
-  # azure/modules/ 를 불러오는 azure/envs/* 에서 모듈 내부 값까지 검사
+  # azure/infra/<영역>/modules/ 를 불러오는 azure/infra/<영역> 에서 모듈 내부 값까지 검사
   call_module_type = "local"
 }
 

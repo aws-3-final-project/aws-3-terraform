@@ -1,15 +1,19 @@
 name: azure-plan
 
-# 재사용 워크플로: azure-review.yaml(PR) / azure-deploy.yaml(push)이 호출함. 구조는 aws-plan.yaml 과 동일
+# 재사용 워크플로: 직접 실행되지 않고 azure-review.yaml(PR) / azure-stack.yaml(main push)이 호출함
 # [대기] Azure 인증 준비 전에는 호출하는 쪽에서 AZURE_ENABLED 로 막혀 있음
 # 인증: Entra ID Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
 on:
   workflow_call:
     inputs:
-      env:
-        description: "plan 할 환경 (azure/envs/ 아래 폴더 이름: dev, prod)"
+      stack:
+        description: "plan 할 영역 (azure/infra/ 아래 폴더 이름)"
         type: string
         required: true
+    outputs:
+      changed:
+        description: "변경이 있으면 true (output 변경, import 포함)"
+        value: ${{ jobs.plan.outputs.changed }}
 
 jobs:
   plan:
@@ -18,43 +22,57 @@ jobs:
     permissions:
       id-token: write # Azure OIDC
       contents: read
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
     defaults:
       run:
-        working-directory: azure/envs/${{ inputs.env }}
+        working-directory: azure/infra/${{ inputs.stack }}
     # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
-    #   AZURE_PLAN_CLIENT_ID: 읽기 전용 앱 (plan) / AZURE_CLIENT_ID: 쓰기 앱 (apply, azure-deploy.yaml)
+    #   AZURE_PLAN_CLIENT_ID: 읽기 전용 앱 (plan) / AZURE_CLIENT_ID: 쓰기 앱 (apply, azure-stack.yaml)
+    #   AZURE_STATE_STORAGE_ACCOUNT: state Storage Account 이름
     env:
       ARM_USE_OIDC: "true"
       ARM_USE_AZUREAD: "true" # state 저장소도 Entra ID 로 접근 (Storage Account 키 사용 안 함)
       ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      STATE_STORAGE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT }}
+      TF_VAR_state_storage_account_name: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT }} # datasources.tf 에서 사용
     steps:
       - uses: actions/checkout@v7
 
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
+          terraform_wrapper: false # 기본 wrapper 는 종료 코드 2(변경 있음)를 0 으로 바꿔 changed 판단이 틀어짐
 
       # 읽기 전용 앱이라 state 잠금(blob lease)을 못 걸 수 있음 -> -lock=false (aws 와 동일)
-      - name: terraform plan (${{ inputs.env }})
+      # -detailed-exitcode: 0 = 변경 없음, 2 = 변경 있음, 그 외 = 오류
+      - name: terraform plan (${{ inputs.stack }})
+        id: plan
         run: |
-          terraform init -input=false -lockfile=readonly
-          terraform plan -input=false -lock=false -no-color -out=tfplan
+          terraform init -input=false -lockfile=readonly -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT"
+          code=0
+          terraform plan -input=false -lock=false -no-color -detailed-exitcode -out=tfplan || code=$?
+          case "$code" in
+            0) echo "changed=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changed=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
           terraform show -no-color tfplan > plan.txt
 
       - name: Upload plan.txt
         uses: actions/upload-artifact@v7
         with:
-          name: plan-txt-azure-${{ inputs.env }}
-          path: azure/envs/${{ inputs.env }}/plan.txt
+          name: plan-txt-azure-${{ inputs.stack }}
+          path: azure/infra/${{ inputs.stack }}/plan.txt
           retention-days: 1
 
-      # main push 에서만 올림 (PR / dev push 는 apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
+      # main push 에서 변경이 있을 때만 올림 (PR 은 apply 하지 않고, plan 파일에는 민감한 값이 들어갈 수 있음)
       - name: Upload tfplan
-        if: github.event_name == 'push' && github.ref_name == 'main'
+        if: github.event_name == 'push' && github.ref_name == 'main' && steps.plan.outputs.changed == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: tfplan-azure-${{ inputs.env }}
-          path: azure/envs/${{ inputs.env }}/tfplan
+          name: tfplan-azure-${{ inputs.stack }}
+          path: azure/infra/${{ inputs.stack }}/tfplan
           retention-days: 1

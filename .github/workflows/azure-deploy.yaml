@@ -1,71 +1,71 @@
 name: azure-deploy
 
-# 브랜치 = 환경 (aws-deploy.yaml 과 동일)
-#   dev  브랜치 push -> azure/envs/dev  plan 만 (apply 안 함)
-#   main 브랜치 push -> azure/envs/prod plan -> 승인 -> apply (production)
+# main push -> azure/infra/* 를 정해진 순서로 plan -> 승인 -> apply (구조는 aws-deploy.yaml 과 같음)
+#   shared             독립
+#   network            가장 먼저
+#     ├─ platform      network 가 끝난 뒤
+#     └─ database      network 가 끝난 뒤. platform 과 동시에
+# 변경이 있는 영역만 승인을 요청함. dev push 에서는 실행 안 함 (plan 은 PR 에서 azure-review.yaml 이 함)
 # [대기] Azure 인증 / state 저장소 준비 전: 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
     paths:
       - "azure/**"
       - "!azure/**/*.md"
       - ".github/workflows/azure-deploy.yaml"
+      - ".github/workflows/azure-stack.yaml"
       - ".github/workflows/azure-plan.yaml"
 
-# aws 와 그룹이 달라(deploy-azure-*) 서로 기다리지 않음
+# aws 와 그룹이 달라 서로 기다리지 않음. 실행 중인 apply 는 취소하지 않음
 concurrency:
-  group: deploy-azure-${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+  group: deploy-azure-prod
   cancel-in-progress: false
 
+# 기본은 권한 없음. job 마다 필요한 권한만 줌
 permissions: {}
 
 jobs:
-  plan:
-    name: plan
+  shared:
+    name: shared
     if: vars.AZURE_ENABLED == 'true'
     permissions:
-      id-token: write # Azure OIDC (읽기 전용 앱)
+      id-token: write # Azure OIDC
       contents: read
-    uses: ./.github/workflows/azure-plan.yaml
+    uses: ./.github/workflows/azure-stack.yaml
     with:
-      env: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      stack: shared
 
-  # main push 에서만 실행 (aws-deploy.yaml 과 동일)
-  apply:
-    name: apply (prod)
-    needs: plan
-    if: github.ref_name == 'main'
-    runs-on: ubuntu-latest
+  network:
+    name: network
+    if: vars.AZURE_ENABLED == 'true'
     permissions:
-      id-token: write # Azure OIDC (쓰기 앱)
+      id-token: write
       contents: read
-    # aws 와 같은 environment 사용. 쓰기 앱의 Federated Credential subject 를 environment 로 제한
-    environment: production
-    env:
-      TF_ENV: prod
-      ARM_USE_OIDC: "true"
-      ARM_USE_AZUREAD: "true"
-      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-    defaults:
-      run:
-        working-directory: azure/envs/${{ env.TF_ENV }}
-    steps:
-      - uses: actions/checkout@v7
+    uses: ./.github/workflows/azure-stack.yaml
+    with:
+      stack: network
 
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: 1.17.2
+  # network 가 실패하거나 승인이 거부되면 실행 안 함
+  # !cancelled() && !failure(): network 에 변경이 없어 안쪽 apply 가 건너뛰어져도(skipped) 이어서 실행되게
+  platform:
+    name: platform
+    needs: network
+    if: ${{ !cancelled() && !failure() && vars.AZURE_ENABLED == 'true' }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/azure-stack.yaml
+    with:
+      stack: platform
 
-      - name: terraform init
-        run: terraform init -input=false -lockfile=readonly
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: tfplan-azure-${{ env.TF_ENV }}
-          path: azure/envs/${{ env.TF_ENV }}
-
-      - name: terraform apply
-        run: terraform apply -input=false tfplan
+  database:
+    name: database
+    needs: network
+    if: ${{ !cancelled() && !failure() && vars.AZURE_ENABLED == 'true' }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/azure-stack.yaml
+    with:
+      stack: database
