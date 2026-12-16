@@ -9,7 +9,7 @@ resource "aws_security_group" "vpce" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "vpce_https" {
-  for_each = var.private_app_subnets
+  for_each = local.private_app_subnets
 
   security_group_id = aws_security_group.vpce.id
   cidr_ipv4         = each.value.cidr_block

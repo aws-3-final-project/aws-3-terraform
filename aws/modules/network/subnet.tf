@@ -1,5 +1,5 @@
 resource "aws_subnet" "public" {
-  for_each = var.public_subnets
+  for_each = local.public_subnets
 
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.value.availability_zone
@@ -13,7 +13,7 @@ resource "aws_subnet" "public" {
 }
 
 resource "aws_subnet" "private_app" {
-  for_each = var.private_app_subnets
+  for_each = local.private_app_subnets
 
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.value.availability_zone
@@ -27,7 +27,7 @@ resource "aws_subnet" "private_app" {
 }
 
 resource "aws_subnet" "private_db" {
-  for_each = var.private_db_subnets
+  for_each = local.private_db_subnets
 
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.value.availability_zone
