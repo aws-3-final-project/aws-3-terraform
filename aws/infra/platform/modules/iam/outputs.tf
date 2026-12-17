@@ -89,3 +89,9 @@ output "platform_admin_role_arn" {
   description = "Platform Admin IAM Role ARN"
   value       = aws_iam_role.platform_admin.arn
 }
+
+# EKS 관리자 접근용 IAM 사용자 ARN 제공
+output "platform_admin_user_arn" {
+  description = "Platform Admin IAM User ARN"
+  value       = aws_iam_user.cluster_admin.arn
+}
