@@ -83,3 +83,9 @@ output "management_instance_profile_name" {
     aws_iam_role_policy_attachment.management,
   ]
 }
+
+# EKS 관리자 접근용 IAM 역할 ARN 제공
+output "platform_admin_role_arn" {
+  description = "Platform Admin IAM Role ARN"
+  value       = aws_iam_role.platform_admin.arn
+}

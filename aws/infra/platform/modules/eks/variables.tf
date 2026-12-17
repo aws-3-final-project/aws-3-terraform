@@ -14,12 +14,12 @@ variable "eks_cluster_role_arn" {
   type        = string
 }
 
-variable "subnet_ids" {
+variable "private_app_subnet_ids" {
   description = "EKS 컨트롤 플레인에 사용할 서로 다른 가용 영역의 프라이빗 애플리케이션 서브넷 ID"
   type        = list(string)
 
   validation {
-    condition     = length(distinct(var.subnet_ids)) >= 2
+    condition     = length(distinct(var.private_app_subnet_ids)) >= 2
     error_message = "EKS 클러스터에는 최소 두 개의 서브넷 ID가 필요합니다."
   }
 }
@@ -38,20 +38,7 @@ variable "vpc_id" {
 variable "management_security_group_id" {
   description = "EKS 프라이빗 API 접근을 허용할 Management EC2 보안 그룹 ID"
   type        = string
-  default     = null
-}
-
-variable "eks_access_admin_principals" {
-  description = "EKS 클러스터 관리자 권한을 부여할 Platform IAM 역할 ARN 집합"
-  type        = set(string)
   nullable    = false
-
-  validation {
-    condition = length(var.eks_access_admin_principals) >= 1 && alltrue([
-      for arn in var.eks_access_admin_principals : can(regex("^arn:[a-z0-9-]+:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$", arn))
-    ])
-    error_message = "Platform 관리자 IAM 역할 ARN을 최소 한 개 지정해야 합니다."
-  }
 }
 
 variable "eks_node_role_arn" {
@@ -62,5 +49,17 @@ variable "eks_node_role_arn" {
 variable "management_role_arn" {
   description = "EKS 클러스터 관리자 권한을 부여할 Management EC2 IAM 역할 ARN"
   type        = string
-  default     = null
+  nullable    = false
+}
+
+variable "log_retention_days" {
+  description = "EKS 컨트롤 플레인 로그의 CloudWatch 보존 기간(일)"
+  type        = number
+  default     = 30
+}
+
+variable "platform_admin_role_arn" {
+  description = "EKS 관리자 접근에 사용할 Platform Admin IAM 역할 ARN"
+  type        = string
+  nullable    = false
 }

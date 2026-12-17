@@ -31,8 +31,6 @@ resource "aws_vpc_security_group_ingress_rule" "api_from_node" {
 
 # 관리 인스턴스의 Kubernetes API 접근 허용
 resource "aws_vpc_security_group_ingress_rule" "api_from_management" {
-  count = var.management_security_group_id != null ? 1 : 0
-
   security_group_id            = aws_security_group.eks_api.id
   referenced_security_group_id = var.management_security_group_id
   ip_protocol                  = "tcp"
@@ -70,4 +68,9 @@ resource "aws_vpc_security_group_egress_rule" "node_ipv4" {
   security_group_id = aws_security_group.eks_node.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
+}
+
+moved {
+  from = aws_vpc_security_group_ingress_rule.api_from_management[0]
+  to   = aws_vpc_security_group_ingress_rule.api_from_management
 }

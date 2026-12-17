@@ -1,25 +1,3 @@
-# Platform 관리자 IAM 역할을 클러스터 접근 주체로 등록
-resource "aws_eks_access_entry" "platform_admin" {
-  for_each = var.eks_access_admin_principals
-
-  cluster_name  = aws_eks_cluster.this.name
-  principal_arn = each.value
-  type          = "STANDARD"
-}
-
-# Platform 관리자에게 클러스터 전체 관리 권한 부여
-resource "aws_eks_access_policy_association" "platform_admin" {
-  for_each = aws_eks_access_entry.platform_admin
-
-  cluster_name  = aws_eks_cluster.this.name
-  principal_arn = each.value.principal_arn
-  policy_arn    = local.cluster_admin_policy_arn
-
-  access_scope {
-    type = "cluster"
-  }
-}
-
 # Custom NodeClass의 노드 IAM 역할을 클러스터에 등록
 resource "aws_eks_access_entry" "node" {
   cluster_name  = aws_eks_cluster.this.name
@@ -40,8 +18,6 @@ resource "aws_eks_access_policy_association" "node" {
 
 # 관리 인스턴스 IAM 역할을 클러스터 접근 주체로 등록
 resource "aws_eks_access_entry" "management" {
-  count = var.management_role_arn != null ? 1 : 0
-
   cluster_name  = aws_eks_cluster.this.name
   principal_arn = var.management_role_arn
   type          = "STANDARD"
@@ -49,10 +25,36 @@ resource "aws_eks_access_entry" "management" {
 
 # 관리 인스턴스에 클러스터 전체 관리 권한 부여
 resource "aws_eks_access_policy_association" "management" {
-  count = length(aws_eks_access_entry.management)
-
   cluster_name  = aws_eks_cluster.this.name
-  principal_arn = aws_eks_access_entry.management[count.index].principal_arn
+  principal_arn = aws_eks_access_entry.management.principal_arn
+  policy_arn    = local.cluster_admin_policy_arn
+
+  access_scope {
+    type = "cluster"
+  }
+}
+
+moved {
+  from = aws_eks_access_entry.management[0]
+  to   = aws_eks_access_entry.management
+}
+
+moved {
+  from = aws_eks_access_policy_association.management[0]
+  to   = aws_eks_access_policy_association.management
+}
+
+# Platform Admin 역할을 클러스터 접근 주체로 등록
+resource "aws_eks_access_entry" "platform_admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.platform_admin_role_arn
+  type          = "STANDARD"
+}
+
+# Platform Admin 역할에 클러스터 전체 관리 권한 부여
+resource "aws_eks_access_policy_association" "platform_admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.platform_admin.principal_arn
   policy_arn    = local.cluster_admin_policy_arn
 
   access_scope {

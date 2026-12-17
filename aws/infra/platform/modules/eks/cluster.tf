@@ -4,6 +4,7 @@ resource "aws_eks_cluster" "this" {
   version                       = var.eks_version
   role_arn                      = var.eks_cluster_role_arn
   bootstrap_self_managed_addons = false
+  enabled_cluster_log_types     = local.cluster_log_types
 
   access_config {
     authentication_mode                         = "API"
@@ -11,7 +12,7 @@ resource "aws_eks_cluster" "this" {
   }
 
   vpc_config {
-    subnet_ids              = var.subnet_ids
+    subnet_ids              = var.private_app_subnet_ids
     security_group_ids      = [aws_security_group.eks_api.id]
     endpoint_private_access = true
     endpoint_public_access  = false
@@ -40,4 +41,6 @@ resource "aws_eks_cluster" "this" {
   tags = {
     Name = local.cluster_name
   }
+
+  depends_on = [aws_cloudwatch_log_group.this]
 }

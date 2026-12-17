@@ -233,6 +233,111 @@ data "aws_iam_policy" "management" {
   }
 }
 
+data "aws_iam_policy_document" "management_eks_describe" {
+  statement {
+    effect    = "Allow"
+    actions   = ["eks:DescribeCluster"]
+    resources = [local.management_eks_cluster_arn]
+  }
+}
+
+# Platform 관리자 접근
+data "aws_iam_policy_document" "platform_admin_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "AWS"
+      identifiers = [aws_iam_user.cluster_admin.arn]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "sts:RoleSessionName"
+      values   = ["&{aws:username}"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "platform_admin_assume" {
+  statement {
+    effect    = "Allow"
+    actions   = ["sts:AssumeRole"]
+    resources = [aws_iam_role.platform_admin.arn]
+  }
+}
+
+data "aws_iam_policy_document" "platform_admin_eks_describe" {
+  statement {
+    effect    = "Allow"
+    actions   = ["eks:DescribeCluster"]
+    resources = [local.management_eks_cluster_arn]
+  }
+}
+
+data "aws_iam_policy_document" "platform_admin_ssm" {
+  statement {
+    effect    = "Allow"
+    actions   = ["ssm:StartSession"]
+    resources = [local.management_instance_arn_pattern]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Name"
+      values   = [local.management_instance_name]
+    }
+
+    condition {
+      test     = "BoolIfExists"
+      variable = "ssm:SessionDocumentAccessCheck"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    effect  = "Allow"
+    actions = ["ssm:StartSession"]
+    resources = [
+      "${local.platform_admin_ssm_arn_prefix}:${data.aws_caller_identity.current.account_id}:document/SSM-SessionManagerRunShell",
+      "${local.platform_admin_ssm_arn_prefix}::document/AWS-StartPortForwardingSessionToRemoteHost",
+    ]
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "ssm:ResumeSession",
+      "ssm:TerminateSession",
+      "ssmmessages:OpenDataChannel",
+    ]
+    resources = ["${local.platform_admin_ssm_arn_prefix}:${data.aws_caller_identity.current.account_id}:session/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/aws:ssmmessages:session-id"
+      values   = ["&{aws:userid}"]
+    }
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "ssm:DescribeSessions",
+      "ssm:DescribeInstanceInformation",
+      "ssm:GetConnectionStatus",
+      "ec2:DescribeInstances",
+    ]
+    resources = ["*"]
+  }
+}
+
 # AWS Environment
 data "aws_partition" "current" {}
 
