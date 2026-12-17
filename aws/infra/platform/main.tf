@@ -21,3 +21,24 @@ module "management" {
   subnet_id             = data.terraform_remote_state.network.outputs.private_app_subnet_ids_by_az["ap-northeast-2a"]
   instance_profile_name = module.iam.management_instance_profile_name
 }
+
+module "eks" {
+  source = "./modules/eks"
+
+  namespace   = local.namespace
+  eks_version = local.eks_version
+
+  # Network
+  vpc_id                 = data.terraform_remote_state.network.outputs.vpc_id
+  private_app_subnet_ids = data.terraform_remote_state.network.outputs.private_app_subnet_ids
+  service_ipv4_cidr      = local.eks_service_ipv4_cidr
+
+  # IAM
+  eks_cluster_role_arn    = module.iam.eks_cluster_role_arn
+  eks_node_role_arn       = module.iam.eks_node_role_arn
+  platform_admin_role_arn = module.iam.platform_admin_role_arn
+
+  # Management
+  management_role_arn          = module.iam.management_role_arn
+  management_security_group_id = module.management.security_group_id
+}
