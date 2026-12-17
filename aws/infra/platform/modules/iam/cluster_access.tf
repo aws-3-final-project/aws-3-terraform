@@ -52,3 +52,15 @@ resource "aws_iam_role_policy_attachment" "platform_admin_ssm" {
   role       = aws_iam_role.platform_admin.name
   policy_arn = aws_iam_policy.platform_admin_ssm.arn
 }
+
+# 관리자 IAM 사용자에 EKS 조회 정책 직접 연결
+resource "aws_iam_user_policy_attachment" "platform_admin_eks_describe" {
+  user       = aws_iam_user.cluster_admin.name
+  policy_arn = aws_iam_policy.platform_admin_eks_describe.arn
+}
+
+# 관리자 IAM 사용자에 SSM 접속 정책 직접 연결
+resource "aws_iam_user_policy_attachment" "platform_admin_ssm" {
+  user       = aws_iam_user.cluster_admin.name
+  policy_arn = aws_iam_policy.platform_admin_ssm.arn
+}

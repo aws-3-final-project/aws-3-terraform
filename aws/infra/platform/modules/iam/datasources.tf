@@ -276,6 +276,25 @@ data "aws_iam_policy_document" "platform_admin_assume" {
 
 data "aws_iam_policy_document" "platform_admin_eks_describe" {
   statement {
+    sid       = "DenyDirectAdminWithoutMFA"
+    effect    = "Deny"
+    actions   = ["eks:DescribeCluster"]
+    resources = [local.management_eks_cluster_arn]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [aws_iam_user.cluster_admin.arn]
+    }
+
+    condition {
+      test     = "BoolIfExists"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["false"]
+    }
+  }
+
+  statement {
     effect    = "Allow"
     actions   = ["eks:DescribeCluster"]
     resources = [local.management_eks_cluster_arn]
@@ -283,6 +302,34 @@ data "aws_iam_policy_document" "platform_admin_eks_describe" {
 }
 
 data "aws_iam_policy_document" "platform_admin_ssm" {
+  statement {
+    sid    = "DenyDirectAdminWithoutMFA"
+    effect = "Deny"
+    actions = [
+      "ec2:DescribeInstances",
+      "ssm:DescribeInstanceInformation",
+      "ssm:DescribeSessions",
+      "ssm:GetConnectionStatus",
+      "ssm:ResumeSession",
+      "ssm:StartSession",
+      "ssm:TerminateSession",
+      "ssmmessages:OpenDataChannel",
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [aws_iam_user.cluster_admin.arn]
+    }
+
+    condition {
+      test     = "BoolIfExists"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["false"]
+    }
+  }
+
   statement {
     effect    = "Allow"
     actions   = ["ssm:StartSession"]
