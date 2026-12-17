@@ -6,7 +6,7 @@ name: azure-deploy
 #     ├─ platform      network 가 끝난 뒤
 #     └─ database      network 가 끝난 뒤. platform 과 동시에
 # 변경이 있는 영역만 승인을 요청함. dev push 에서는 실행 안 함 (plan 은 PR 에서 azure-review.yaml 이 함)
-# [대기] Azure 인증 / state 저장소 준비 전: 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
+# 저장소 변수 AZURE_ENABLED 가 'true' 일 때만 실행
 on:
   push:
     branches: [main]
