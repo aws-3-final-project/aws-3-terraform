@@ -1,3 +1,4 @@
+# 공개 로드 밸런서용 퍼블릭 서브넷 생성
 resource "aws_subnet" "public" {
   for_each = local.public_subnets
 
@@ -12,6 +13,7 @@ resource "aws_subnet" "public" {
   }
 }
 
+# 워크로드용 프라이빗 애플리케이션 서브넷 생성
 resource "aws_subnet" "private_app" {
   for_each = local.private_app_subnets
 
@@ -26,6 +28,7 @@ resource "aws_subnet" "private_app" {
   }
 }
 
+# RDS용 프라이빗 데이터베이스 서브넷 생성
 resource "aws_subnet" "private_db" {
   for_each = local.private_db_subnets
 

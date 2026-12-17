@@ -1,3 +1,4 @@
+# 네트워크 리소스를 배치할 VPC 생성
 resource "aws_vpc" "this" {
   cidr_block       = local.vpc_cidr
   instance_tenancy = "default"

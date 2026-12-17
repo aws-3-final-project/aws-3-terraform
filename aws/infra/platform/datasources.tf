@@ -9,3 +9,21 @@ data "terraform_remote_state" "network" {
     region = "ap-northeast-2"
   }
 }
+
+data "aws_secretsmanager_secret" "rds_app" {
+  count = var.lookup_rds_secret ? 1 : 0
+
+  name = local.secret_name
+}
+
+data "aws_db_proxy" "rds_app" {
+  count = var.lookup_rds_proxy ? 1 : 0
+
+  name = local.rds_proxy_name
+}
+
+data "aws_kms_key" "rds_app" {
+  count = try(trimspace(data.aws_secretsmanager_secret.rds_app[0].kms_key_id) != "", false) ? 1 : 0
+
+  key_id = data.aws_secretsmanager_secret.rds_app[0].kms_key_id
+}

@@ -6,5 +6,18 @@
 module "iam" {
   source = "./modules/iam"
 
-  namespace = local.namespace
+  namespace              = local.namespace
+  rds_secret_arn         = one(data.aws_secretsmanager_secret.rds_app[*].arn)
+  rds_proxy_resource_id  = var.lookup_rds_proxy ? regex(":db-proxy:(prx-[A-Za-z0-9]+)$", data.aws_db_proxy.rds_app[0].arn)[0] : null
+  rds_db_username        = local.rds_db_username
+  rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_app : key.arn if key.key_manager == "CUSTOMER"])
+}
+
+module "management" {
+  source = "./modules/management"
+
+  namespace             = local.namespace
+  vpc_id                = data.terraform_remote_state.network.outputs.vpc_id
+  subnet_id             = data.terraform_remote_state.network.outputs.private_app_subnet_ids_by_az["ap-northeast-2a"]
+  instance_profile_name = module.iam.management_instance_profile_name
 }

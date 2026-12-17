@@ -208,6 +208,31 @@ data "aws_iam_policy_document" "was_rds_connect" {
   }
 }
 
+# Management
+data "aws_iam_policy_document" "management_assume_role" {
+  statement {
+    effect = "Allow"
+
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+data "aws_iam_policy" "management" {
+  name = "AmazonSSMManagedInstanceCore"
+
+  lifecycle {
+    postcondition {
+      condition     = can(regex("^arn:[^:]+:iam::aws:policy/", self.arn))
+      error_message = "AmazonSSMManagedInstanceCore 정책은 AWS 관리형 정책이어야 합니다."
+    }
+  }
+}
+
 # AWS Environment
 data "aws_partition" "current" {}
 
