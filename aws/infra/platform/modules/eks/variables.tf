@@ -63,3 +63,9 @@ variable "platform_admin_role_arn" {
   type        = string
   nullable    = false
 }
+
+variable "platform_admin_user_arn" {
+  description = "EKS 관리자 접근에 사용할 Platform Admin IAM 사용자 ARN"
+  type        = string
+  nullable    = false
+}
