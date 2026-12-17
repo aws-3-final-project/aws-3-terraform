@@ -1,3 +1,4 @@
+# EKS Cluster의 AWS 리소스 관리용 IAM Role ARN
 output "eks_cluster_role_arn" {
   description = "EKS Cluster IAM Role ARN"
   value       = aws_iam_role.eks_cluster.arn
@@ -7,6 +8,7 @@ output "eks_cluster_role_arn" {
   ]
 }
 
+# EKS Auto Mode Node의 IAM Role ARN
 output "eks_node_role_arn" {
   description = "EKS Auto Mode Node IAM Role ARN"
   value       = aws_iam_role.eks_node.arn
@@ -16,6 +18,7 @@ output "eks_node_role_arn" {
   ]
 }
 
+# RDS Proxy의 Secrets Manager 접근용 IAM Role ARN
 output "rds_proxy_role_arn" {
   description = "IAM role ARN for RDS Proxy"
   value       = aws_iam_role.rds_proxy.arn
@@ -25,6 +28,7 @@ output "rds_proxy_role_arn" {
   ]
 }
 
+# RDS Enhanced Monitoring의 OS 지표 수집용 IAM Role ARN
 output "rds_monitoring_role_arn" {
   description = "IAM role ARN for RDS Enhanced Monitoring"
   value       = aws_iam_role.rds_monitoring.arn
@@ -34,6 +38,7 @@ output "rds_monitoring_role_arn" {
   ]
 }
 
+# WAS Pod의 RDS Proxy IAM 인증 접속용 Role ARN
 output "was_role_arn" {
   description = "IAM role ARN for WAS Pod Identity"
   value       = aws_iam_role.was.arn
@@ -43,6 +48,7 @@ output "was_role_arn" {
   ]
 }
 
+# AWS Backup의 리소스 백업 수행용 IAM Role ARN
 output "backup_role_arn" {
   description = "IAM role ARN for AWS Backup"
   value       = aws_iam_role.backup.arn
@@ -52,11 +58,28 @@ output "backup_role_arn" {
   ]
 }
 
+# AWS Backup의 백업 데이터 복원용 IAM Role ARN
 output "restore_role_arn" {
   description = "IAM role ARN for AWS Backup Restore"
   value       = aws_iam_role.restore.arn
 
   depends_on = [
     aws_iam_role_policy_attachment.restore,
+  ]
+}
+
+# Management EC2의 SSM 통신 및 AWS 리소스 접근용 IAM Role ARN
+output "management_role_arn" {
+  description = "Management EC2 IAM Role ARN"
+  value       = aws_iam_role.management.arn
+}
+
+# Management EC2에 IAM Role을 연결하기 위한 Instance Profile 이름
+output "management_instance_profile_name" {
+  description = "Management EC2 IAM 인스턴스 프로파일 이름"
+  value       = aws_iam_instance_profile.management.name
+
+  depends_on = [
+    aws_iam_role_policy_attachment.management,
   ]
 }

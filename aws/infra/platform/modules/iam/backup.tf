@@ -1,3 +1,4 @@
+# AWS Backup 작업용 IAM 역할 생성
 resource "aws_iam_role" "backup" {
   name               = local.backup_role_name
   assume_role_policy = data.aws_iam_policy_document.backup_assume_role.json
@@ -7,11 +8,13 @@ resource "aws_iam_role" "backup" {
   }
 }
 
+# 백업 역할에 AWS 관리형 정책 연결
 resource "aws_iam_role_policy_attachment" "backup" {
   role       = aws_iam_role.backup.name
   policy_arn = data.aws_iam_policy.backup.arn
 }
 
+# AWS Backup 복구 작업용 IAM 역할 생성
 resource "aws_iam_role" "restore" {
   name               = local.restore_role_name
   assume_role_policy = data.aws_iam_policy_document.restore_assume_role.json
@@ -21,6 +24,7 @@ resource "aws_iam_role" "restore" {
   }
 }
 
+# 복구 역할에 AWS 관리형 정책 연결
 resource "aws_iam_role_policy_attachment" "restore" {
   role       = aws_iam_role.restore.name
   policy_arn = data.aws_iam_policy.restore.arn

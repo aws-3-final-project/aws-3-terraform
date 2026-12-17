@@ -1,3 +1,4 @@
+# 인터페이스 엔드포인트용 보안 그룹 생성
 resource "aws_security_group" "vpce" {
   name        = "${var.namespace}-sg-vpce"
   description = "Security group for VPC interface endpoints"
@@ -8,6 +9,7 @@ resource "aws_security_group" "vpce" {
   }
 }
 
+# 애플리케이션 서브넷에서 엔드포인트로의 HTTPS 접근 허용
 resource "aws_vpc_security_group_ingress_rule" "vpce_https" {
   for_each = local.private_app_subnets
 
