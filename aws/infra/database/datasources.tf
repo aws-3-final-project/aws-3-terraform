@@ -5,7 +5,7 @@ data "terraform_remote_state" "network" {
 
   config = {
     bucket = "kdt6-aws3-final-tfstate-852138520988"
-    key    = "aws-3-terraform/prod/terraform.tfstate" # network/providers.tf 의 key 와 같아야 함
+    key    = "aws-3-terraform/prod/network/terraform.tfstate" # network/providers.tf 의 key 와 같아야 함
     region = "ap-northeast-2"
   }
 }

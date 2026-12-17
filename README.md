@@ -33,7 +33,7 @@ azure/          aws/와 같은 구조 (리소스 추가 전)
 | 영역 | state key (`kdt6-aws3-final-tfstate-852138520988` 버킷) | 먼저 있어야 하는 것 |
 |---|---|---|
 | `shared` | `aws-3-terraform/prod/shared/terraform.tfstate` | 없음 |
-| `network` | `aws-3-terraform/prod/terraform.tfstate` (나누기 전 key를 그대로 사용) | 없음 |
+| `network` | `aws-3-terraform/prod/network/terraform.tfstate` | 없음 |
 | `platform` | `aws-3-terraform/prod/platform/terraform.tfstate` | `network` |
 | `database` | `aws-3-terraform/prod/database/terraform.tfstate` | `network` |
 
