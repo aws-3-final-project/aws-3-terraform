@@ -55,8 +55,6 @@ module "eks" {
 
 ### Azure
 
-저장소 변수 `AZURE_ENABLED`가 `true`일 때만 plan/apply를 실행합니다. 값을 바꾸거나 지우면 문법 검사만 합니다.
-
 | 항목 | AWS와 다른 점 |
 |---|---|
 | state | Storage Account의 `tfstate` 컨테이너. key는 `aws-3-terraform/prod/<영역>/terraform.tfstate` |
@@ -155,7 +153,7 @@ aws-deploy.yaml
 | `aws-deploy.yaml` | `main`에 push (머지), `aws/`가 바뀐 경우만 | 영역의 실행 순서를 정하고 `aws-stack.yaml`을 호출 |
 | `aws-stack.yaml` | 직접 실행되지 않음 (deploy가 호출) | 영역 하나를 plan → 승인 → apply |
 | `aws-plan.yaml` | 직접 실행되지 않음 (review, stack이 호출) | 영역 하나를 읽기 전용 Role로 plan하고 결과를 artifact로 업로드 |
-| `azure-*.yaml` | 위 `aws-*.yaml`과 같음 (`azure/` 기준) | 구성과 순서가 같음. 필수 검사 `azure-ci`. plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 |
+| `azure-*.yaml` | 위 `aws-*.yaml`과 같음 (`azure/` 기준) | 구성과 순서가 같음. 필수 검사 `azure-ci` |
 
 - 필수 검사를 `aws-ci`, `azure-ci` 하나씩으로 모은 이유: 경로에 따라 job이 건너뛰어져도(skipped) 필수 검사는 항상 결과가 남아야 머지가 막히지 않기 때문입니다.
 - artifact(`tfplan-aws-network`), PR 댓글(`terraform-plan:aws`), 동시 실행 그룹(`deploy-aws-prod`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
