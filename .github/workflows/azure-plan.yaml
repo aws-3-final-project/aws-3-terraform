@@ -1,7 +1,6 @@
 name: azure-plan
 
 # 재사용 워크플로: 직접 실행되지 않고 azure-review.yaml(PR) / azure-stack.yaml(main push)이 호출함
-# 저장소 변수 AZURE_ENABLED 가 'true' 가 아니면 호출하는 쪽에서 건너뜀
 # 인증: Entra ID Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
 on:
   workflow_call:
@@ -28,7 +27,7 @@ jobs:
       run:
         working-directory: azure/infra/${{ inputs.stack }}
     # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
-    #   AZURE_PLAN_CLIENT_ID: 읽기 전용 앱 (plan) / AZURE_CLIENT_ID: 쓰기 앱 (apply, azure-stack.yaml)
+    #   AZURE_PLAN_CLIENT_ID (plan), AZURE_CLIENT_ID (apply, azure-stack.yaml): 같은 OIDC 앱의 Client ID
     #   AZURE_STATE_STORAGE_ACCOUNT: state Storage Account 이름
     env:
       ARM_USE_OIDC: "true"
@@ -46,7 +45,7 @@ jobs:
           terraform_version: 1.17.2 # .terraform-version 과 동일하게 유지
           terraform_wrapper: false # 기본 wrapper 는 종료 코드 2(변경 있음)를 0 으로 바꿔 changed 판단이 틀어짐
 
-      # 읽기 전용 앱이라 state 잠금(blob lease)을 못 걸 수 있음 -> -lock=false (aws 와 동일)
+      # plan 은 state 를 바꾸지 않으므로 잠그지 않음 -> -lock=false (aws 와 동일)
       # -detailed-exitcode: 0 = 변경 없음, 2 = 변경 있음, 그 외 = 오류
       - name: terraform plan (${{ inputs.stack }})
         id: plan
