@@ -69,3 +69,9 @@ variable "platform_admin_user_arn" {
   type        = string
   nullable    = false
 }
+
+variable "was_role_arn" {
+  description = "WAS Pod Identity에 연결할 IAM 역할 ARN"
+  type        = string
+  nullable    = false
+}
