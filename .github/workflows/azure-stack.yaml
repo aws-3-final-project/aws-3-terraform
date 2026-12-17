@@ -1,7 +1,6 @@
 name: azure-stack
 
 # 재사용 워크플로: 영역(stack) 하나를 plan -> 승인 -> apply. azure-deploy.yaml 이 순서대로 호출함
-# 저장소 변수 AZURE_ENABLED 가 'true' 가 아니면 호출하는 쪽에서 건너뜀
 on:
   workflow_call:
     inputs:
@@ -15,7 +14,7 @@ jobs:
   plan:
     name: plan
     permissions:
-      id-token: write # Azure OIDC (읽기 전용 앱)
+      id-token: write # Azure OIDC (plan / apply 공용 앱)
       contents: read
     uses: ./.github/workflows/azure-plan.yaml
     with:
@@ -28,9 +27,9 @@ jobs:
     if: needs.plan.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write # Azure OIDC (쓰기 앱)
+      id-token: write # Azure OIDC (plan / apply 공용 앱)
       contents: read
-    # aws 와 같은 environment 사용. 쓰기 앱의 Federated Credential subject 를 environment 로 제한
+    # aws 와 같은 environment 사용. 승인 후에만 실행되고, OIDC subject 는 environment:production
     environment: production
     env:
       ARM_USE_OIDC: "true"
