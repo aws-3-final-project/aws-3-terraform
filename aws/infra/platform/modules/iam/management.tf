@@ -19,3 +19,15 @@ resource "aws_iam_instance_profile" "management" {
   name = local.management_instance_profile_name
   role = aws_iam_role.management.name
 }
+
+# 관리 인스턴스의 EKS 클러스터 조회 정책 생성
+resource "aws_iam_policy" "management_eks_describe" {
+  name   = local.management_eks_describe_policy_name
+  policy = data.aws_iam_policy_document.management_eks_describe.json
+}
+
+# 관리 인스턴스 역할에 EKS 클러스터 조회 정책 연결
+resource "aws_iam_role_policy_attachment" "management_eks_describe" {
+  role       = aws_iam_role.management.name
+  policy_arn = aws_iam_policy.management_eks_describe.arn
+}
