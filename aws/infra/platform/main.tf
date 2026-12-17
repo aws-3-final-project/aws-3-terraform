@@ -38,6 +38,7 @@ module "eks" {
   eks_node_role_arn       = module.iam.eks_node_role_arn
   platform_admin_role_arn = module.iam.platform_admin_role_arn
   platform_admin_user_arn = module.iam.platform_admin_user_arn
+  was_role_arn            = module.iam.was_role_arn
 
   # Management
   management_role_arn          = module.iam.management_role_arn
