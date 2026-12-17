@@ -2,6 +2,6 @@
 #   platform, database 가 이 state 의 output 을 읽으므로 가장 먼저 apply 됨
 
 module "network" {
-  source    = "./modules/network"
+  source    = "./modules"
   namespace = local.namespace
 }

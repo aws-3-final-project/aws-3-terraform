@@ -1,7 +1,7 @@
 name: azure-plan
 
 # 재사용 워크플로: 직접 실행되지 않고 azure-review.yaml(PR) / azure-stack.yaml(main push)이 호출함
-# [대기] Azure 인증 준비 전에는 호출하는 쪽에서 AZURE_ENABLED 로 막혀 있음
+# 저장소 변수 AZURE_ENABLED 가 'true' 가 아니면 호출하는 쪽에서 건너뜀
 # 인증: Entra ID Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
 on:
   workflow_call:
