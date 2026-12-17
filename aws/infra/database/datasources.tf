@@ -9,3 +9,8 @@ data "terraform_remote_state" "network" {
     region = "ap-northeast-2"
   }
 }
+
+# RDS Proxy IAM Role
+data "aws_iam_role" "rds_proxy" {
+  name = "${local.namespace}-iamrole-rds-proxy"
+}
