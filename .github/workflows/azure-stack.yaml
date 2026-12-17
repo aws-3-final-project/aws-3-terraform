@@ -1,7 +1,7 @@
 name: azure-stack
 
 # 재사용 워크플로: 영역(stack) 하나를 plan -> 승인 -> apply. azure-deploy.yaml 이 순서대로 호출함
-# [대기] Azure 인증 준비 전에는 호출하는 쪽에서 AZURE_ENABLED 로 막혀 있음
+# 저장소 변수 AZURE_ENABLED 가 'true' 가 아니면 호출하는 쪽에서 건너뜀
 on:
   workflow_call:
     inputs:

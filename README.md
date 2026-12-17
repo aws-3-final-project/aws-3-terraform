@@ -13,13 +13,13 @@ aws/
     database/   RDS, RDS Proxy (리소스 추가 전)
     */modules/  위 4개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
   .tflint.hcl
-azure/          (대기) aws/와 같은 구조. 인증, state 저장소 준비 후 사용
+azure/          aws/와 같은 구조 (리소스 추가 전)
   infra/{shared,network,platform,database}/modules/
   .tflint.hcl
 ```
 
 - 클라우드별로 폴더와 CI가 나뉩니다. `aws/`만 바꾼 PR은 `aws-*` 워크플로만, `azure/`만 바꾼 PR은 `azure-*` 워크플로만 실제로 검사합니다.
-- 아래 설명은 `aws/` 기준이며 `azure/`도 구조와 배포 순서가 같습니다. 다른 점은 [Azure](#azure-대기)에 있습니다.
+- 아래 설명은 `aws/` 기준이며 `azure/`도 구조와 배포 순서가 같습니다. 다른 점은 [Azure](#azure)에 있습니다.
 - 리소스는 `aws/infra/<영역>/modules/<이름>`에 모듈로 만들고, 그 영역의 `main.tf`에서 불러씁니다. (`source = "./modules/<이름>"`)
 - 다른 영역의 `modules/`는 불러쓰지 않습니다. 여러 영역에서 같이 쓸 모듈이 생기면 그것만 `aws/modules/<이름>`에 둡니다.
 - 이미 배포된 모듈은 `module "network"` 같은 이름을 바꾸지 않습니다. 이름이 바뀌면 리소스를 삭제하고 다시 만드는 plan이 나옵니다.
@@ -53,9 +53,9 @@ module "eks" {
 - 보안 그룹과 IAM Role은 그것을 쓰는 영역에 둡니다.
 - 영역을 추가하면 `aws-review.yaml`의 `matrix.stack`과 댓글 job의 목록, `aws-deploy.yaml`의 job에도 추가합니다.
 
-### Azure (대기)
+### Azure
 
-저장소 변수 `AZURE_ENABLED=true`를 등록하기 전에는 문법 검사만 하고 plan/apply는 건너뜁니다.
+저장소 변수 `AZURE_ENABLED`가 `true`일 때만 plan/apply를 실행합니다. 값을 바꾸거나 지우면 문법 검사만 합니다.
 
 | 항목 | AWS와 다른 점 |
 |---|---|
@@ -155,7 +155,7 @@ aws-deploy.yaml
 | `aws-deploy.yaml` | `main`에 push (머지), `aws/`가 바뀐 경우만 | 영역의 실행 순서를 정하고 `aws-stack.yaml`을 호출 |
 | `aws-stack.yaml` | 직접 실행되지 않음 (deploy가 호출) | 영역 하나를 plan → 승인 → apply |
 | `aws-plan.yaml` | 직접 실행되지 않음 (review, stack이 호출) | 영역 하나를 읽기 전용 Role로 plan하고 결과를 artifact로 업로드 |
-| `azure-*.yaml` | 위 `aws-*.yaml`과 같음 (`azure/` 기준) | 구성과 순서가 같음. 필수 검사 `azure-ci`. 인증 준비 전이라 plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 (대기) |
+| `azure-*.yaml` | 위 `aws-*.yaml`과 같음 (`azure/` 기준) | 구성과 순서가 같음. 필수 검사 `azure-ci`. plan/apply는 저장소 변수 `AZURE_ENABLED=true`일 때만 실행 |
 
 - 필수 검사를 `aws-ci`, `azure-ci` 하나씩으로 모은 이유: 경로에 따라 job이 건너뛰어져도(skipped) 필수 검사는 항상 결과가 남아야 머지가 막히지 않기 때문입니다.
 - artifact(`tfplan-aws-network`), PR 댓글(`terraform-plan:aws`), 동시 실행 그룹(`deploy-aws-prod`)에 클라우드 이름이 붙어 서로 섞이지 않습니다.
