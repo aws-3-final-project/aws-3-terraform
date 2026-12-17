@@ -15,7 +15,7 @@ resource "aws_db_proxy" "this" {
   auth {
     auth_scheme               = "SECRETS"
     secret_arn                = aws_secretsmanager_secret.app.arn
-    iam_auth                  = "DISABLED"
+    iam_auth                  = "REQUIRED"
     client_password_auth_type = "MYSQL_CACHING_SHA2_PASSWORD"
   }
 
