@@ -64,3 +64,15 @@ resource "aws_iam_user_policy_attachment" "platform_admin_ssm" {
   user       = aws_iam_user.cluster_admin.name
   policy_arn = aws_iam_policy.platform_admin_ssm.arn
 }
+
+# 관리자 IAM 사용자의 EKS, ECR, EC2, RDS 운영 정책 생성
+resource "aws_iam_policy" "cluster_admin_operations" {
+  name   = local.cluster_admin_operations_policy_name
+  policy = data.aws_iam_policy_document.cluster_admin_operations.json
+}
+
+# 관리자 IAM 사용자에 운영 정책 직접 연결
+resource "aws_iam_user_policy_attachment" "cluster_admin_operations" {
+  user       = aws_iam_user.cluster_admin.name
+  policy_arn = aws_iam_policy.cluster_admin_operations.arn
+}

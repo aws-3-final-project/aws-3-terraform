@@ -385,6 +385,122 @@ data "aws_iam_policy_document" "platform_admin_ssm" {
   }
 }
 
+# 조회는 넓게, 변경은 운영에 필요한 대상만 허용 (모두 MFA 필요)
+data "aws_iam_policy_document" "cluster_admin_operations" {
+  statement {
+    sid    = "ReadInfrastructure"
+    effect = "Allow"
+    actions = [
+      "ec2:Describe*",
+      "ecr:DescribeRepositories",
+      "eks:Describe*",
+      "eks:List*",
+      "rds:Describe*",
+      "rds:ListTagsForResource",
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid    = "ViewKubernetesResources"
+    effect = "Allow"
+    actions = [
+      "eks:AccessKubernetesApi",
+    ]
+    resources = [local.management_eks_cluster_arn]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid    = "LoginToEcr"
+    effect = "Allow"
+    actions = [
+      "ecr:GetAuthorizationToken",
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid    = "PullAndPushImages"
+    effect = "Allow"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:CompleteLayerUpload",
+      "ecr:DescribeImages",
+      "ecr:DescribeImageScanFindings",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:InitiateLayerUpload",
+      "ecr:ListImages",
+      "ecr:ListTagsForResource",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
+    ]
+    resources = local.cluster_admin_ecr_repository_arns
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid    = "OperateManagementInstance"
+    effect = "Allow"
+    actions = [
+      "ec2:RebootInstances",
+      "ec2:StartInstances",
+      "ec2:StopInstances",
+    ]
+    resources = [local.management_instance_arn_pattern]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Name"
+      values   = [local.management_instance_name]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid    = "ReadRdsLogs"
+    effect = "Allow"
+    actions = [
+      "rds:DownloadDBLogFilePortion",
+    ]
+    resources = ["arn:${data.aws_partition.current.partition}:rds:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:db:${var.namespace}-rds"]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["true"]
+    }
+  }
+}
+
 # AWS Environment
 data "aws_partition" "current" {}
 
