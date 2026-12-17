@@ -1,5 +1,6 @@
 data "aws_region" "current" {}
 
+# AWS 서비스에 사설로 연결하는 인터페이스 엔드포인트 생성
 resource "aws_vpc_endpoint" "interface" {
   for_each = local.interface_endpoints
 
@@ -15,6 +16,7 @@ resource "aws_vpc_endpoint" "interface" {
   }
 }
 
+# S3 사설 접속을 위한 게이트웨이 엔드포인트 생성
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.this.id
   service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"

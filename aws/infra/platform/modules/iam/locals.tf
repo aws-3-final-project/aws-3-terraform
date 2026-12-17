@@ -13,4 +13,8 @@ locals {
 
   # Workload
   was_role_name = "${var.namespace}-iamrole-was"
+
+  # Management
+  management_role_name             = "${var.namespace}-iamrole-management"
+  management_instance_profile_name = "${var.namespace}-iamprofile-management"
 }
