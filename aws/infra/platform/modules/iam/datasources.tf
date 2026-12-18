@@ -246,14 +246,57 @@ data "aws_iam_policy" "cluster_admin_signin" {
   name = "SignInLocalDevelopmentAccess"
 }
 
-# Secrets Manager 전체 관리 정책 조회
-data "aws_iam_policy" "cluster_admin_secrets_manager" {
-  name = "SecretsManagerReadWrite"
+# 관리자 사용자의 앱 및 RDS 관리자 시크릿 값 조회를 MFA 세션으로 제한
+data "aws_iam_policy_document" "cluster_admin_secrets_manager" {
+  statement {
+    sid       = "DenySecretReadsWithoutMFA"
+    effect    = "Deny"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = ["*"]
 
-  lifecycle {
-    postcondition {
-      condition     = can(regex("^arn:[^:]+:iam::aws:policy/", self.arn))
-      error_message = "SecretsManagerReadWrite 정책은 AWS 관리형 정책이어야 합니다."
+    condition {
+      test     = "BoolIfExists"
+      variable = "aws:MultiFactorAuthPresent"
+      values   = ["false"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(local.cluster_admin_secret_arns) == 0 ? [] : [local.cluster_admin_secret_arns]
+
+    content {
+      sid           = "DenyOtherSecretReads"
+      effect        = "Deny"
+      actions       = ["secretsmanager:GetSecretValue"]
+      not_resources = statement.value
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(local.cluster_admin_secret_arns) == 0 ? [] : [local.cluster_admin_secret_arns]
+
+    content {
+      sid       = "ReadDatabaseSecretsWithMFA"
+      effect    = "Allow"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = statement.value
+
+      condition {
+        test     = "Bool"
+        variable = "aws:MultiFactorAuthPresent"
+        values   = ["true"]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(local.cluster_admin_secret_arns) == 0 ? [1] : []
+
+    content {
+      sid       = "DenySecretReadsWithoutConfiguredSecrets"
+      effect    = "Deny"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = ["*"]
     }
   }
 }
