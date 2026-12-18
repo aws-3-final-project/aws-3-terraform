@@ -18,27 +18,6 @@ output "restore_role_arn" {
   value       = module.iam.restore_role_arn
 }
 
-output "management_instance_id" {
-  description = "Management EC2 인스턴스 ID"
-  value       = module.management.instance_id
-}
-
-output "management_private_ip" {
-  description = "Management EC2의 프라이빗 IPv4 주소"
-  value       = module.management.private_ip
-}
-
-output "management_security_group_id" {
-  description = "RDS 접근 규칙의 소스로 사용할 Management EC2 보안 그룹 ID"
-  value       = module.management.security_group_id
-}
-
-output "management_role_arn" {
-  description = "Management EC2 IAM Role ARN"
-  value       = module.iam.management_role_arn
-}
-
-# EKS 클러스터 이름 제공
 output "eks_cluster_name" {
   description = "EKS 클러스터 이름"
   value       = module.eks.cluster_name

@@ -13,15 +13,6 @@ module "iam" {
   rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_master : key.arn if key.key_manager == "CUSTOMER"])
 }
 
-module "management" {
-  source = "./modules/management"
-
-  namespace             = local.namespace
-  vpc_id                = data.terraform_remote_state.network.outputs.vpc_id
-  subnet_id             = data.terraform_remote_state.network.outputs.private_app_subnet_ids_by_az["ap-northeast-2a"]
-  instance_profile_name = module.iam.management_instance_profile_name
-}
-
 module "eks" {
   source = "./modules/eks"
 
@@ -36,9 +27,6 @@ module "eks" {
   # IAM
   eks_cluster_role_arn    = module.iam.eks_cluster_role_arn
   eks_node_role_arn       = module.iam.eks_node_role_arn
-  platform_admin_user_arn = module.iam.platform_admin_user_arn
+  platform_admin_user_arn = data.aws_iam_user.cluster_admin.arn # aws-3-bootstrap 에서 생성
   was_role_arn            = module.iam.was_role_arn
-
-  # Management
-  management_security_group_id = module.management.security_group_id
 }

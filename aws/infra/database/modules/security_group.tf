@@ -51,13 +51,3 @@ resource "aws_vpc_security_group_ingress_rule" "rds_ingress" {
   to_port                      = local.port
   description                  = "Allow MySQL from RDS Proxy"
 }
-
-# Management EC2 -> RDS
-resource "aws_vpc_security_group_ingress_rule" "rds_from_management" {
-  security_group_id            = aws_security_group.rds.id
-  referenced_security_group_id = var.management_sg_id
-  ip_protocol                  = "tcp"
-  from_port                    = local.port
-  to_port                      = local.port
-  description                  = "Allow MySQL from management EC2"
-}
