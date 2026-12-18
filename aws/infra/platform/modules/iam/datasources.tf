@@ -241,6 +241,11 @@ data "aws_iam_policy_document" "management_eks_describe" {
   }
 }
 
+# AWS CLI 브라우저 로그인 관리형 정책 조회
+data "aws_iam_policy" "cluster_admin_signin" {
+  name = "SignInLocalDevelopmentAccess"
+}
+
 # Platform 관리자 접근
 data "aws_iam_policy_document" "platform_admin_assume_role" {
   statement {
