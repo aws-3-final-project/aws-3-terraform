@@ -248,6 +248,19 @@ data "aws_iam_policy" "cluster_admin_signin" {
 
 # 관리자 사용자의 앱 및 RDS 관리자 시크릿 값 조회를 MFA 세션으로 제한
 data "aws_iam_policy_document" "cluster_admin_secrets_manager" {
+  # Secrets Manager 목록 및 메타데이터 조회 권한
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "secretsmanager:ListSecrets",
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:ListSecretVersionIds",
+    ]
+
+    resources = ["*"]
+  }
+
   statement {
     sid       = "DenySecretReadsWithoutMFA"
     effect    = "Deny"
