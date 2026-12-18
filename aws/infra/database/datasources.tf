@@ -14,9 +14,3 @@ data "terraform_remote_state" "network" {
 data "aws_iam_role" "rds_proxy" {
   name = "${local.namespace}-iamrole-rds-proxy"
 }
-
-# Management EC2 Security Group
-data "aws_security_group" "management" {
-  name   = "${local.namespace}-sg-management"
-  vpc_id = local.network.vpc_id
-}

@@ -12,7 +12,6 @@ module "database" {
   vpc_id                   = local.network.vpc_id
   private_db_subnet_ids    = local.network.private_db_subnet_ids
   private_app_subnet_cidrs = local.network.private_app_subnet_cidrs
-  management_sg_id         = data.aws_security_group.management.id
 
   # RDS
   engine         = local.rds.engine

@@ -1,62 +1,67 @@
-# 클러스터 관리자 IAM 사용자 생성
-resource "aws_iam_user" "cluster_admin" {
-  name = local.cluster_admin_user_name
+# EKS 운영 관리자(cluster-admin) IAM 사용자와 정책은 aws-3-bootstrap/aws-bootstrap 으로 옮김
+#   삭제하지 않고 이 state 에서만 빼고, aws-bootstrap 에서 import 한다
+#   EC2·SSM 권한(platform_admin_ssm)은 관리용 EC2와 함께 삭제
 
-  tags = {
-    Name = local.cluster_admin_user_name
+removed {
+  from = aws_iam_user.cluster_admin
+
+  lifecycle {
+    destroy = false
   }
 }
 
-# Cluster Admin AWS CLI 브라우저 로그인 권한
-resource "aws_iam_user_policy_attachment" "cluster_admin_signin" {
-  user       = aws_iam_user.cluster_admin.name
-  policy_arn = data.aws_iam_policy.cluster_admin_signin.arn
+removed {
+  from = aws_iam_user_policy_attachment.cluster_admin_signin
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# 관리자 시크릿 조회용 고객 관리형 정책
-resource "aws_iam_policy" "cluster_admin_secrets_manager" {
-  name   = "${var.namespace}-iampolicy-cluster-admin-secrets-manager"
-  policy = data.aws_iam_policy_document.cluster_admin_secrets_manager.json
+removed {
+  from = aws_iam_policy.cluster_admin_secrets_manager
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Cluster Admin 시크릿 조회 정책 연결
-resource "aws_iam_user_policy_attachment" "cluster_admin_secrets_manager" {
-  user       = aws_iam_user.cluster_admin.name
-  policy_arn = aws_iam_policy.cluster_admin_secrets_manager.arn
+removed {
+  from = aws_iam_user_policy_attachment.cluster_admin_secrets_manager
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# 대상 EKS 클러스터 조회 정책 생성
-resource "aws_iam_policy" "platform_admin_eks_describe" {
-  name   = local.platform_admin_describe_policy_name
-  policy = data.aws_iam_policy_document.platform_admin_eks_describe.json
+removed {
+  from = aws_iam_policy.platform_admin_eks_describe
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# 관리 인스턴스의 SSM 접속 정책 생성
-resource "aws_iam_policy" "platform_admin_ssm" {
-  name   = local.platform_admin_ssm_policy_name
-  policy = data.aws_iam_policy_document.platform_admin_ssm.json
+removed {
+  from = aws_iam_user_policy_attachment.platform_admin_eks_describe
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# 관리자 IAM 사용자에 EKS 조회 정책 직접 연결
-resource "aws_iam_user_policy_attachment" "platform_admin_eks_describe" {
-  user       = aws_iam_user.cluster_admin.name
-  policy_arn = aws_iam_policy.platform_admin_eks_describe.arn
+removed {
+  from = aws_iam_policy.cluster_admin_operations
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# 관리자 IAM 사용자에 SSM 접속 정책 직접 연결
-resource "aws_iam_user_policy_attachment" "platform_admin_ssm" {
-  user       = aws_iam_user.cluster_admin.name
-  policy_arn = aws_iam_policy.platform_admin_ssm.arn
-}
+removed {
+  from = aws_iam_user_policy_attachment.cluster_admin_operations
 
-# 관리자 IAM 사용자의 EKS, ECR, EC2, RDS 운영 정책 생성
-resource "aws_iam_policy" "cluster_admin_operations" {
-  name   = local.cluster_admin_operations_policy_name
-  policy = data.aws_iam_policy_document.cluster_admin_operations.json
-}
-
-# 관리자 IAM 사용자에 운영 정책 직접 연결
-resource "aws_iam_user_policy_attachment" "cluster_admin_operations" {
-  user       = aws_iam_user.cluster_admin.name
-  policy_arn = aws_iam_policy.cluster_admin_operations.arn
+  lifecycle {
+    destroy = false
+  }
 }
