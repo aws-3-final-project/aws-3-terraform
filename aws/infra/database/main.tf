@@ -21,8 +21,7 @@ module "database" {
   db_name        = local.rds.db_name
 
   #Account
-  master_username = local.rds.master_username
-  username        = local.rds.username
+  username = local.rds.username
 
   # Storage
   base_storage = local.rds.base_storage

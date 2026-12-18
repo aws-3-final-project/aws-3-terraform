@@ -19,8 +19,7 @@ locals {
     db_name        = "vitapet"
 
     # Account
-    master_username = "admin"
-    username        = "vitapet"
+    username = "vitapet"
 
     # Storage
     base_storage = 20

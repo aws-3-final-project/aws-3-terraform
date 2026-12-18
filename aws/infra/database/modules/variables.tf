@@ -46,11 +46,6 @@ variable "db_name" {
   type        = string
 }
 
-variable "master_username" {
-  description = "RDS 마스터 사용자 이름"
-  type        = string
-}
-
 variable "username" {
   description = "RDS 사용자 이름"
   type        = string
