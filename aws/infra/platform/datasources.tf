@@ -10,13 +10,7 @@ data "terraform_remote_state" "network" {
   }
 }
 
-data "aws_secretsmanager_secret" "rds_app" {
-  count = var.lookup_rds_secret ? 1 : 0
-
-  name = local.secret_name
-}
-
-# RDS가 관리하는 관리자 시크릿의 ARN만 조회한다.
+# RDS 관리자 시크릿 및 사용자 조회
 data "aws_db_instance" "rds" {
   count = var.lookup_rds_secret ? 1 : 0
 
@@ -29,8 +23,9 @@ data "aws_db_proxy" "rds_app" {
   name = local.rds_proxy_name
 }
 
-data "aws_kms_key" "rds_app" {
-  count = try(trimspace(data.aws_secretsmanager_secret.rds_app[0].kms_key_id) != "", false) ? 1 : 0
+# RDS 관리자 시크릿 KMS 키 조회
+data "aws_kms_key" "rds_master" {
+  count = try(trimspace(data.aws_db_instance.rds[0].master_user_secret[0].kms_key_id) != "", false) ? 1 : 0
 
-  key_id = data.aws_secretsmanager_secret.rds_app[0].kms_key_id
+  key_id = data.aws_db_instance.rds[0].master_user_secret[0].kms_key_id
 }

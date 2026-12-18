@@ -46,22 +46,10 @@ variable "eks_node_role_arn" {
   type        = string
 }
 
-variable "management_role_arn" {
-  description = "EKS 클러스터 관리자 권한을 부여할 Management EC2 IAM 역할 ARN"
-  type        = string
-  nullable    = false
-}
-
 variable "log_retention_days" {
   description = "EKS 컨트롤 플레인 로그의 CloudWatch 보존 기간(일)"
   type        = number
   default     = 30
-}
-
-variable "platform_admin_role_arn" {
-  description = "EKS 관리자 접근에 사용할 Platform Admin IAM 역할 ARN"
-  type        = string
-  nullable    = false
 }
 
 variable "platform_admin_user_arn" {

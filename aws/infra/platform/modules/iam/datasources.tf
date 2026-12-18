@@ -233,20 +233,12 @@ data "aws_iam_policy" "management" {
   }
 }
 
-data "aws_iam_policy_document" "management_eks_describe" {
-  statement {
-    effect    = "Allow"
-    actions   = ["eks:DescribeCluster"]
-    resources = [local.management_eks_cluster_arn]
-  }
-}
-
 # AWS CLI 브라우저 로그인 관리형 정책 조회
 data "aws_iam_policy" "cluster_admin_signin" {
   name = "SignInLocalDevelopmentAccess"
 }
 
-# 관리자 사용자의 앱 및 RDS 관리자 시크릿 값 조회를 MFA 세션으로 제한
+# 관리자 사용자의 RDS 관리자 시크릿 값 조회를 MFA 세션으로 제한
 data "aws_iam_policy_document" "cluster_admin_secrets_manager" {
   # Secrets Manager 목록 및 메타데이터 조회 권한
   statement {
@@ -311,39 +303,6 @@ data "aws_iam_policy_document" "cluster_admin_secrets_manager" {
       actions   = ["secretsmanager:GetSecretValue"]
       resources = ["*"]
     }
-  }
-}
-
-# Platform 관리자 접근
-data "aws_iam_policy_document" "platform_admin_assume_role" {
-  statement {
-    effect  = "Allow"
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "AWS"
-      identifiers = [aws_iam_user.cluster_admin.arn]
-    }
-
-    condition {
-      test     = "Bool"
-      variable = "aws:MultiFactorAuthPresent"
-      values   = ["true"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "sts:RoleSessionName"
-      values   = ["&{aws:username}"]
-    }
-  }
-}
-
-data "aws_iam_policy_document" "platform_admin_assume" {
-  statement {
-    effect    = "Allow"
-    actions   = ["sts:AssumeRole"]
-    resources = [aws_iam_role.platform_admin.arn]
   }
 }
 

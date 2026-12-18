@@ -4,13 +4,7 @@ variable "namespace" {
 }
 
 variable "rds_secret_arn" {
-  description = "RDS Proxy가 읽을 Secrets Manager 시크릿의 ARN"
-  type        = string
-  default     = null
-}
-
-variable "rds_master_secret_arn" {
-  description = "RDS가 관리하는 관리자 시크릿의 ARN"
+  description = "RDS 관리자 시크릿 ARN"
   type        = string
   default     = null
 }
