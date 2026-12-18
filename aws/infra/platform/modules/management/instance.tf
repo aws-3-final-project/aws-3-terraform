@@ -28,4 +28,9 @@ resource "aws_instance" "this" {
   tags = {
     Name = local.instance_name
   }
+
+  # AMI 갱신으로 인한 기존 관리용 EC2 교체 방지
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
