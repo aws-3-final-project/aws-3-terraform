@@ -28,8 +28,8 @@ resource "aws_db_instance" "this" {
   backup_retention_period = var.rds_autobackup
 
   # Protection
-  deletion_protection       = true
-  skip_final_snapshot       = false
+  deletion_protection       = false
+  skip_final_snapshot       = true
   final_snapshot_identifier = "${var.namespace}-rds-final"
 
   tags = {
