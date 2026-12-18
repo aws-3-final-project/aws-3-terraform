@@ -13,6 +13,12 @@ resource "aws_iam_user_policy_attachment" "cluster_admin_signin" {
   policy_arn = data.aws_iam_policy.cluster_admin_signin.arn
 }
 
+# Cluster Admin Secrets Manager 전체 관리 권한
+resource "aws_iam_user_policy_attachment" "cluster_admin_secrets_manager" {
+  user       = aws_iam_user.cluster_admin.name
+  policy_arn = data.aws_iam_policy.cluster_admin_secrets_manager.arn
+}
+
 # MFA 인증을 거친 관리자가 맡을 IAM 역할 생성
 resource "aws_iam_role" "platform_admin" {
   name               = local.platform_admin_role_name

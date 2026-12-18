@@ -246,6 +246,18 @@ data "aws_iam_policy" "cluster_admin_signin" {
   name = "SignInLocalDevelopmentAccess"
 }
 
+# Secrets Manager 전체 관리 정책 조회
+data "aws_iam_policy" "cluster_admin_secrets_manager" {
+  name = "SecretsManagerReadWrite"
+
+  lifecycle {
+    postcondition {
+      condition     = can(regex("^arn:[^:]+:iam::aws:policy/", self.arn))
+      error_message = "SecretsManagerReadWrite 정책은 AWS 관리형 정책이어야 합니다."
+    }
+  }
+}
+
 # Platform 관리자 접근
 data "aws_iam_policy_document" "platform_admin_assume_role" {
   statement {
