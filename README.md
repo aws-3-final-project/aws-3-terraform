@@ -11,7 +11,8 @@ aws/
     network/    VPC, 서브넷, 라우팅, NAT, VPC Endpoint
     platform/   EKS, 노드 IAM (리소스 추가 전)
     database/   RDS, RDS Proxy (리소스 추가 전)
-    */modules/  위 4개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
+    monitoring/ 운영 모니터링 (리소스 추가 전)
+    */modules/  위 5개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
   .tflint.hcl
 azure/          aws/와 같은 구조 (리소스 추가 전)
   infra/{shared,network,platform,database}/modules/
@@ -36,6 +37,7 @@ azure/          aws/와 같은 구조 (리소스 추가 전)
 | `network` | `aws-3-terraform/prod/network/terraform.tfstate` | 없음 |
 | `platform` | `aws-3-terraform/prod/platform/terraform.tfstate` | `network` |
 | `database` | `aws-3-terraform/prod/database/terraform.tfstate` | `network` |
+| `monitoring` | `aws-3-terraform/prod/monitoring/terraform.tfstate` | `platform`, `database` |
 
 다른 영역의 값은 `module.*`로 참조할 수 없습니다. `network`가 `outputs.tf`로 내보낸 값을 `terraform_remote_state`로 읽습니다. (`platform`, `database`의 `datasources.tf`에 이미 있음)
 
@@ -122,13 +124,13 @@ module "cdn_cert" {
 | `main` | 운영 배포 | 변경이 있는 영역마다 관리자(@milk024) 승인 후 (`production` environment) |
 
 ```text
-feature/* ──PR(4개 영역 plan)──▶ dev ──PR(4개 영역 plan)──▶ main ──▶ 영역별 plan → 승인 → apply
+feature/* ──PR(5개 영역 plan)──▶ dev ──PR(5개 영역 plan)──▶ main ──▶ 영역별 plan → 승인 → apply
 hotfix/*  ──PR──▶ main  (머지 후 main → dev 역머지)
 ```
 
 | 단계 | 실행 주체 | 비고 |
 |---|---|---|
-| validate, plan | CI (PR마다, `aws-review`) | fmt, validate, tflint, trivy 검사와 4개 영역 plan. 결과가 PR 댓글 하나로 달림 |
+| validate, plan | CI (PR마다, `aws-review`) | fmt, validate, tflint, trivy 검사와 5개 영역 plan. 결과가 PR 댓글 하나로 달림 |
 | 머지 | 팀원 또는 관리자 | plan 통과 + 승인 필요 (`dev`: 팀원 아무나 1명, `main`: 관리자) |
 | apply | CI (`main` 머지 후, `aws-deploy`) | 영역별로 다시 plan하고, 변경이 있는 영역만 승인을 받아 실행 |
 
@@ -140,6 +142,7 @@ aws-deploy.yaml
   └─ network   plan → 승인 → apply
        ├─ platform   plan → 승인 → apply
        └─ database   plan → 승인 → apply
+            └─ monitoring   plan → 승인 → apply  (platform, database 가 끝난 뒤)
 ```
 
 - `platform`, `database`는 `network`의 apply가 끝난 뒤에 plan합니다. `network`가 실패하거나 승인이 거부되면 실행되지 않습니다.
@@ -304,7 +307,7 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 ```text
 terraform fmt -recursive
 
-# 바꾼 영역에서 실행 (shared, network, platform, database)
+# 바꾼 영역에서 실행 (shared, network, platform, database, monitoring)
 cd aws/infra/network
 terraform init -backend=false
 terraform validate
@@ -411,7 +414,7 @@ tflint --recursive --config "$PWD/.tflint.hcl"
 
 ### Provider 변경
 
-관리자와 협의한 뒤 `aws/infra/*` 4개 폴더 **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
+관리자와 협의한 뒤 `aws/infra/*` 5개 폴더 **각각에서** 세 플랫폼의 해시를 모두 기록해서 커밋합니다.
 
 ```text
 terraform init -backend=false -upgrade
