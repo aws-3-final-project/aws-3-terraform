@@ -13,10 +13,16 @@ resource "aws_iam_user_policy_attachment" "cluster_admin_signin" {
   policy_arn = data.aws_iam_policy.cluster_admin_signin.arn
 }
 
-# Cluster Admin Secrets Manager 전체 관리 권한
+# 관리자 시크릿 조회용 고객 관리형 정책
+resource "aws_iam_policy" "cluster_admin_secrets_manager" {
+  name   = "${var.namespace}-iampolicy-cluster-admin-secrets-manager"
+  policy = data.aws_iam_policy_document.cluster_admin_secrets_manager.json
+}
+
+# Cluster Admin 시크릿 조회 정책 연결
 resource "aws_iam_user_policy_attachment" "cluster_admin_secrets_manager" {
   user       = aws_iam_user.cluster_admin.name
-  policy_arn = data.aws_iam_policy.cluster_admin_secrets_manager.arn
+  policy_arn = aws_iam_policy.cluster_admin_secrets_manager.arn
 }
 
 # MFA 인증을 거친 관리자가 맡을 IAM 역할 생성

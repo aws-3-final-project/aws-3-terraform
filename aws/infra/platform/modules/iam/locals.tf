@@ -20,6 +20,8 @@ locals {
   management_eks_describe_policy_name = "${var.namespace}-iampolicy-management-eks-describe"
   management_eks_cluster_arn          = "arn:${data.aws_partition.current.partition}:eks:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:cluster/${var.namespace}-eks"
 
+  cluster_admin_secret_arns = compact([var.rds_secret_arn, var.rds_master_secret_arn])
+
   # Platform 관리자 접근
   cluster_admin_user_name              = "${var.namespace}-cluster-admin"
   cluster_admin_operations_policy_name = "${var.namespace}-iampolicy-cluster-admin-operations"

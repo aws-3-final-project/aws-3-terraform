@@ -16,6 +16,13 @@ data "aws_secretsmanager_secret" "rds_app" {
   name = local.secret_name
 }
 
+# RDS가 관리하는 관리자 시크릿의 ARN만 조회한다.
+data "aws_db_instance" "rds" {
+  count = var.lookup_rds_secret ? 1 : 0
+
+  db_instance_identifier = "${local.namespace}-rds"
+}
+
 data "aws_db_proxy" "rds_app" {
   count = var.lookup_rds_proxy ? 1 : 0
 

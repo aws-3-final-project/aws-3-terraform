@@ -8,6 +8,7 @@ module "iam" {
 
   namespace              = local.namespace
   rds_secret_arn         = one(data.aws_secretsmanager_secret.rds_app[*].arn)
+  rds_master_secret_arn  = one(flatten([for db in data.aws_db_instance.rds : db.master_user_secret[*].secret_arn]))
   rds_proxy_resource_id  = var.lookup_rds_proxy ? regex(":db-proxy:(prx-[A-Za-z0-9]+)$", data.aws_db_proxy.rds_app[0].arn)[0] : null
   rds_db_username        = local.rds_db_username
   rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_app : key.arn if key.key_manager == "CUSTOMER"])
