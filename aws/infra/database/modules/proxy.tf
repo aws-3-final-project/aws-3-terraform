@@ -14,7 +14,7 @@ resource "aws_db_proxy" "this" {
   # Authentication
   auth {
     auth_scheme               = "SECRETS"
-    secret_arn                = aws_secretsmanager_secret.app.arn
+    secret_arn                = aws_db_instance.this.master_user_secret[0].secret_arn
     iam_auth                  = "REQUIRED"
     client_password_auth_type = "MYSQL_CACHING_SHA2_PASSWORD"
   }
@@ -22,10 +22,6 @@ resource "aws_db_proxy" "this" {
   tags = {
     Name = "${var.namespace}-rds-proxy"
   }
-
-  depends_on = [
-    aws_secretsmanager_secret_version.app
-  ]
 }
 
 # RDS Proxy Target Group

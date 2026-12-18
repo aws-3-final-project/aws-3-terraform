@@ -9,7 +9,7 @@ resource "aws_db_instance" "this" {
   port           = local.port
 
   # Account
-  username                    = var.master_username
+  username                    = var.username
   manage_master_user_password = true
 
   # Storage
@@ -28,8 +28,8 @@ resource "aws_db_instance" "this" {
   backup_retention_period = var.rds_autobackup
 
   # Protection
-  deletion_protection       = true
-  skip_final_snapshot       = false
+  deletion_protection       = false
+  skip_final_snapshot       = true
   final_snapshot_identifier = "${var.namespace}-rds-final"
 
   tags = {
