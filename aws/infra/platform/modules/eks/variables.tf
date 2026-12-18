@@ -35,12 +35,6 @@ variable "vpc_id" {
   type        = string
 }
 
-variable "management_security_group_id" {
-  description = "EKS 프라이빗 API 접근을 허용할 Management EC2 보안 그룹 ID"
-  type        = string
-  nullable    = false
-}
-
 variable "eks_node_role_arn" {
   description = "Custom NodeClass가 사용할 EKS Auto Mode 노드 IAM 역할 ARN"
   type        = string

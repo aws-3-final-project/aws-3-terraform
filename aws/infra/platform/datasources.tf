@@ -29,3 +29,8 @@ data "aws_kms_key" "rds_master" {
 
   key_id = data.aws_db_instance.rds[0].master_user_secret[0].kms_key_id
 }
+
+# EKS 운영 관리자 IAM 사용자 (aws-3-bootstrap/aws-bootstrap 에서 생성)
+data "aws_iam_user" "cluster_admin" {
+  user_name = "${local.namespace}-cluster-admin"
+}

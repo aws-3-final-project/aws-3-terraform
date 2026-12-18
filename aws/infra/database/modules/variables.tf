@@ -20,11 +20,6 @@ variable "private_app_subnet_cidrs" {
   type        = list(string)
 }
 
-variable "management_sg_id" {
-  description = "관리용 EC2 Security Group ID"
-  type        = string
-}
-
 # RDS
 variable "engine" {
   description = "RDS DB 엔진"
