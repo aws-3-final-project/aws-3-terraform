@@ -102,7 +102,7 @@ data "aws_iam_policy" "rds_monitoring" {
 }
 
 data "aws_iam_policy_document" "rds_proxy_secrets" {
-  count = can(regex("^arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$", var.rds_secret_arn)) ? 1 : 0
+  count = can(regex("^arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+$", var.rds_secret_arn)) ? 1 : 0
 
   statement {
     effect    = "Allow"
