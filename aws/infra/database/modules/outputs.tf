@@ -42,13 +42,8 @@ output "rds_proxy_endpoint" {
 
 # Secrets Manager
 output "master_secret_arn" {
-  description = "RDS 관리자 계정 Secret ARN"
+  description = "RDS가 관리하고 Proxy가 사용하는 공용 계정 Secret ARN"
   value       = aws_db_instance.this.master_user_secret[0].secret_arn
-}
-
-output "app_secret_arn" {
-  description = "애플리케이션 DB 계정 Secret ARN"
-  value       = aws_secretsmanager_secret.app.arn
 }
 
 # Security Group

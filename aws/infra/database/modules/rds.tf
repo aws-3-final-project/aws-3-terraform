@@ -9,7 +9,7 @@ resource "aws_db_instance" "this" {
   port           = local.port
 
   # Account
-  username                    = var.master_username
+  username                    = var.username
   manage_master_user_password = true
 
   # Storage
