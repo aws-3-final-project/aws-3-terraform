@@ -29,4 +29,5 @@ module "eks" {
   eks_node_role_arn       = module.iam.eks_node_role_arn
   platform_admin_user_arn = data.aws_iam_user.cluster_admin.arn # aws-3-bootstrap 에서 생성
   was_role_arn            = module.iam.was_role_arn
+  grafana_role_arn        = module.iam.grafana_role_arn
 }

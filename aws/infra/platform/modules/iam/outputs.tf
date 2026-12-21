@@ -67,3 +67,13 @@ output "restore_role_arn" {
     aws_iam_role_policy_attachment.restore,
   ]
 }
+
+# Grafana Pod의 CloudWatch 조회용 Role ARN
+output "grafana_role_arn" {
+  description = "IAM role ARN for Grafana Pod Identity"
+  value       = aws_iam_role.grafana.arn
+
+  depends_on = [
+    aws_iam_role_policy_attachment.grafana,
+  ]
+}
