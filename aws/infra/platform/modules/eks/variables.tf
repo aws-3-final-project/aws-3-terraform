@@ -57,3 +57,9 @@ variable "was_role_arn" {
   type        = string
   nullable    = false
 }
+
+variable "grafana_role_arn" {
+  description = "Grafana Pod Identity에 연결할 IAM 역할 ARN"
+  type        = string
+  nullable    = false
+}
