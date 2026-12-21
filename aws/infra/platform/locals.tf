@@ -16,4 +16,12 @@ locals {
   eks_public_access_cidrs = [
     "203.234.10.108/32",
   ]
+
+  # External Secrets Operator 가 읽을 앱 Secret 이름 (shared/modules/secrets 에서 생성)
+  #   shared state 를 읽지 않고 이름으로 ARN 을 만든다: shared 와 apply 순서가 엮이지 않게
+  app_secret_names = [
+    "${local.namespace}-secret-was-keys",
+    "${local.namespace}-secret-redis-auth",
+    "${local.namespace}-secret-grafana-admin",
+  ]
 }

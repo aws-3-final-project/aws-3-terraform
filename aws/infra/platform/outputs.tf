@@ -52,14 +52,3 @@ output "eks_node_role_arn" {
   description = "EKS 노드 IAM 역할 ARN"
   value       = module.iam.eks_node_role_arn
 }
-
-# 앱 Secret 이름 (값은 CLI 로 넣는다: aws-3-deploy README)
-output "was_keys_secret_name" {
-  description = "WAS 암호화 키 Secret 이름"
-  value       = module.secrets.was_keys_secret_name
-}
-
-output "redis_auth_secret_name" {
-  description = "Redis 비밀번호 Secret 이름"
-  value       = module.secrets.redis_auth_secret_name
-}

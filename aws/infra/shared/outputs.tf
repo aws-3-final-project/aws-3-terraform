@@ -17,3 +17,8 @@ output "acm_certificate_arn" {
   description = "NLB TLS 리스너에 쓸 ACM 인증서 ARN (aws-3-deploy 의 Gateway 설정)"
   value       = module.acm.certificate_arn
 }
+
+output "secret_names" {
+  description = "앱 Secret 이름 (값은 CLI 로 넣는다: aws-3-deploy README)"
+  value       = module.secrets.secret_names
+}

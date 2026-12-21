@@ -1,4 +1,4 @@
-# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53)
+# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53, ACM, Secrets Manager)
 
 # 앱 이미지 저장소
 #   이름에 namespace 를 붙이지 않음: 앱 CI 의 ECR push Role(aws-3-bootstrap)이 이 이름에만 push 할 수 있음
@@ -22,4 +22,11 @@ module "acm" {
   name        = "${local.namespace}-acm-vitapet"
   domain_name = "vitapet.site"
   zone_id     = module.route53.zone_id
+}
+
+# 앱 비밀 값 Secret (was-keys · redis-auth · grafana-admin). 값은 CLI 로 한 번 넣는다
+module "secrets" {
+  source = "./modules/secrets"
+
+  namespace = local.namespace
 }

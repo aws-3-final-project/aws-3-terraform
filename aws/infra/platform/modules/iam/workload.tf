@@ -56,7 +56,7 @@ resource "aws_iam_role" "external_secrets" {
   }
 }
 
-# 앱 Secret(was-keys · redis-auth)만 읽는 정책 생성
+# 앱 Secret(was-keys · redis-auth · grafana-admin)만 읽는 정책 생성
 resource "aws_iam_policy" "external_secrets_read" {
   name   = "${var.namespace}-iampolicy-external-secrets-read"
   policy = data.aws_iam_policy_document.external_secrets_read.json

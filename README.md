@@ -7,7 +7,7 @@ AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **팀 
 ```text
 aws/
   infra/        폴더 하나 = state 하나. 여기서 plan / apply (환경은 운영(prod) 하나)
-    shared/     ECR
+    shared/     ECR, Route 53, ACM, 앱 Secret (Secrets Manager)
     network/    VPC, 서브넷, 라우팅, NAT, VPC Endpoint
     platform/   EKS, 노드 IAM (리소스 추가 전)
     database/   RDS, RDS Proxy (리소스 추가 전)
