@@ -14,3 +14,12 @@ module "route53" {
 
   domain_name = "vitapet.site"
 }
+
+# 서비스 도메인 인증서 (vitapet.site + *.vitapet.site, Route 53 DNS 검증)
+module "acm" {
+  source = "./modules/acm"
+
+  name        = "${local.namespace}-acm-vitapet"
+  domain_name = "vitapet.site"
+  zone_id     = module.route53.zone_id
+}
