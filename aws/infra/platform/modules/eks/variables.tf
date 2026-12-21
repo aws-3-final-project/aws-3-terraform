@@ -46,6 +46,13 @@ variable "log_retention_days" {
   default     = 30
 }
 
+variable "public_access_cidrs" {
+  description = "퍼블릭 API에 접속을 허용할 관리자 IP 대역(/32 권장). 빈 목록이면 퍼블릭 API를 닫는다"
+  type        = list(string)
+  default     = []
+  nullable    = false
+}
+
 variable "platform_admin_user_arn" {
   description = "EKS 관리자 접근에 사용할 Platform Admin IAM 사용자 ARN"
   type        = string
