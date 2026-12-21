@@ -63,3 +63,9 @@ variable "grafana_role_arn" {
   type        = string
   nullable    = false
 }
+
+variable "external_secrets_role_arn" {
+  description = "External Secrets Operator Pod Identity에 연결할 IAM 역할 ARN"
+  type        = string
+  nullable    = false
+}

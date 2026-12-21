@@ -14,4 +14,6 @@ locals {
   # Workload
   was_role_name     = "${var.namespace}-iamrole-was"
   grafana_role_name = "${var.namespace}-iamrole-grafana"
+
+  external_secrets_role_name = "${var.namespace}-iamrole-external-secrets"
 }
