@@ -3,10 +3,14 @@
 #   네트워크 값은 data.terraform_remote_state.network.outputs 로 넘김 (datasources.tf)
 #   database state 는 참조하지 않음 (서로 참조하면 어느 쪽도 먼저 만들 수 없음)
 
-module "secrets" {
-  source = "./modules/secrets"
+# 앱 Secret 은 shared 로 옮겼다 (shared/modules/secrets). 여기서는 state 에서만 빼고 지우지 않는다
+#   shared/secrets_import.tf 와 짝. apply 가 끝나면 이 블록은 지워도 된다
+removed {
+  from = module.secrets
 
-  namespace = local.namespace
+  lifecycle {
+    destroy = false
+  }
 }
 
 module "iam" {
@@ -17,7 +21,7 @@ module "iam" {
   rds_proxy_resource_id  = var.lookup_rds_proxy ? regex(":db-proxy:(prx-[A-Za-z0-9]+)$", data.aws_db_proxy.rds_app[0].arn)[0] : null
   rds_db_username        = one(data.aws_db_instance.rds[*].master_username)
   rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_master : key.arn if key.key_manager == "CUSTOMER"])
-  app_secret_arns        = module.secrets.app_secret_arns
+  app_secret_names       = local.app_secret_names
 }
 
 module "eks" {

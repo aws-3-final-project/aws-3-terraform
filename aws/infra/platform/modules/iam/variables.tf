@@ -21,8 +21,8 @@ variable "rds_proxy_resource_id" {
   default     = null
 }
 
-variable "app_secret_arns" {
-  description = "External Secrets Operator 가 읽을 앱 Secret ARN 목록"
+variable "app_secret_names" {
+  description = "External Secrets Operator 가 읽을 앱 Secret 이름 목록"
   type        = list(string)
   default     = []
 }

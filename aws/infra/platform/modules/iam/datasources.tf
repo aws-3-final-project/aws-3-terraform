@@ -272,6 +272,7 @@ data "aws_iam_policy_document" "external_secrets_assume_role" {
 }
 
 # 앱 Secret 읽기 전용 권한 (AWS 관리형 키 aws/secretsmanager 로 암호화되어 kms 권한은 필요 없음)
+#   Secret ARN 은 이름 뒤에 임의 6자가 붙는다 (-??????). 이름이 같은 Secret 만 읽을 수 있다
 data "aws_iam_policy_document" "external_secrets_read" {
   statement {
     sid    = "AppSecretsRead"
@@ -280,7 +281,10 @@ data "aws_iam_policy_document" "external_secrets_read" {
       "secretsmanager:GetSecretValue",
       "secretsmanager:DescribeSecret",
     ]
-    resources = var.app_secret_arns
+    resources = [
+      for name in var.app_secret_names :
+      "arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${name}-??????"
+    ]
   }
 }
 
