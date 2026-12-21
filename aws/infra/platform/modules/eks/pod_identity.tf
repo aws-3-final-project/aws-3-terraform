@@ -5,3 +5,11 @@ resource "aws_eks_pod_identity_association" "was" {
   service_account = "was"
   role_arn        = var.was_role_arn
 }
+
+# Grafana 파드에 CloudWatch 조회용 IAM 역할 연결
+resource "aws_eks_pod_identity_association" "grafana" {
+  cluster_name    = aws_eks_cluster.this.name
+  namespace       = "monitoring"
+  service_account = "grafana" # aws-3-deploy Grafana SA 이름과 맞출 것
+  role_arn        = var.grafana_role_arn
+}

@@ -43,8 +43,10 @@ locals {
     "ecr.dkr",
     "eks-auth",
     "logs",
+    "monitoring",
     "ssm",
     "ssmmessages",
+    "sts",
   ])
 
   endpoint_subnet_keys = toset([

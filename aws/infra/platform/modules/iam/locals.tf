@@ -12,5 +12,6 @@ locals {
   restore_role_name = "${var.namespace}-iamrole-restore"
 
   # Workload
-  was_role_name = "${var.namespace}-iamrole-was"
+  was_role_name     = "${var.namespace}-iamrole-was"
+  grafana_role_name = "${var.namespace}-iamrole-grafana"
 }
