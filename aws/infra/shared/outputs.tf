@@ -12,3 +12,8 @@ output "route53_name_servers" {
   description = "가비아 네임서버에 등록할 NS 4개"
   value       = module.route53.name_servers
 }
+
+output "acm_certificate_arn" {
+  description = "NLB TLS 리스너에 쓸 ACM 인증서 ARN (aws-3-deploy 의 Gateway 설정)"
+  value       = module.acm.certificate_arn
+}
