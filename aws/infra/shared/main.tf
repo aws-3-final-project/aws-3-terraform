@@ -13,6 +13,11 @@ module "route53" {
   source = "./modules/route53"
 
   domain_name = "vitapet.site"
+
+  # Envoy Gateway NLB (aws-3-deploy 의 Gateway vitapet-gw)
+  service_lb_tags = {
+    "service.eks.amazonaws.com/stack" = "envoy-gateway-system/envoy-vitapet-vitapet-gw-b4b624eb"
+  }
 }
 
 # 서비스 도메인 인증서 (vitapet.site + *.vitapet.site, Route 53 DNS 검증)
