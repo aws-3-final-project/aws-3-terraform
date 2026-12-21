@@ -12,3 +12,21 @@ resource "aws_route53_zone" "this" {
     prevent_destroy = true
   }
 }
+
+# 서비스 NLB (EKS Auto Mode LB 컨트롤러가 생성, 읽기만 함)
+data "aws_lb" "service" {
+  tags = var.service_lb_tags
+}
+
+# 서비스 도메인 -> NLB
+resource "aws_route53_record" "apex" {
+  zone_id = aws_route53_zone.this.zone_id
+  name    = var.domain_name
+  type    = "A"
+
+  alias {
+    name                   = data.aws_lb.service.dns_name
+    zone_id                = data.aws_lb.service.zone_id
+    evaluate_target_health = true
+  }
+}
