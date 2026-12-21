@@ -1,4 +1,4 @@
-# 프라이빗 API를 사용하는 EKS Auto Mode 클러스터 생성
+# EKS Auto Mode 클러스터 생성. 노드는 프라이빗 API, 관리자는 허용한 IP에서만 퍼블릭 API로 접속
 resource "aws_eks_cluster" "this" {
   name                          = local.cluster_name
   version                       = var.eks_version
@@ -15,7 +15,9 @@ resource "aws_eks_cluster" "this" {
     subnet_ids              = var.private_app_subnet_ids
     security_group_ids      = [aws_security_group.eks_api.id]
     endpoint_private_access = true
-    endpoint_public_access  = false
+    # 퍼블릭 API는 public_access_cidrs 가 있을 때만 연다 (비우면 프라이빗 전용)
+    endpoint_public_access = length(var.public_access_cidrs) > 0
+    public_access_cidrs    = length(var.public_access_cidrs) > 0 ? var.public_access_cidrs : null
   }
 
   compute_config {

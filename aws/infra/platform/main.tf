@@ -30,6 +30,7 @@ module "eks" {
   vpc_id                 = data.terraform_remote_state.network.outputs.vpc_id
   private_app_subnet_ids = data.terraform_remote_state.network.outputs.private_app_subnet_ids
   service_ipv4_cidr      = local.eks_service_ipv4_cidr
+  public_access_cidrs    = local.eks_public_access_cidrs
 
   # IAM
   eks_cluster_role_arn      = module.iam.eks_cluster_role_arn
