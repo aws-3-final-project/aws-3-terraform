@@ -255,6 +255,35 @@ data "aws_iam_policy_document" "grafana_cloudwatch_read" {
   }
 }
 
+data "aws_iam_policy_document" "external_secrets_assume_role" {
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sts:AssumeRole",
+      "sts:TagSession",
+    ]
+
+    principals {
+      type        = "Service"
+      identifiers = ["pods.eks.amazonaws.com"]
+    }
+  }
+}
+
+# 앱 Secret 읽기 전용 권한 (AWS 관리형 키 aws/secretsmanager 로 암호화되어 kms 권한은 필요 없음)
+data "aws_iam_policy_document" "external_secrets_read" {
+  statement {
+    sid    = "AppSecretsRead"
+    effect = "Allow"
+    actions = [
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:DescribeSecret",
+    ]
+    resources = var.app_secret_arns
+  }
+}
+
 # AWS Environment
 data "aws_partition" "current" {}
 

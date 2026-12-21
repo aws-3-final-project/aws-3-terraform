@@ -3,6 +3,12 @@
 #   네트워크 값은 data.terraform_remote_state.network.outputs 로 넘김 (datasources.tf)
 #   database state 는 참조하지 않음 (서로 참조하면 어느 쪽도 먼저 만들 수 없음)
 
+module "secrets" {
+  source = "./modules/secrets"
+
+  namespace = local.namespace
+}
+
 module "iam" {
   source = "./modules/iam"
 
@@ -11,6 +17,7 @@ module "iam" {
   rds_proxy_resource_id  = var.lookup_rds_proxy ? regex(":db-proxy:(prx-[A-Za-z0-9]+)$", data.aws_db_proxy.rds_app[0].arn)[0] : null
   rds_db_username        = one(data.aws_db_instance.rds[*].master_username)
   rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_master : key.arn if key.key_manager == "CUSTOMER"])
+  app_secret_arns        = module.secrets.app_secret_arns
 }
 
 module "eks" {
@@ -25,9 +32,10 @@ module "eks" {
   service_ipv4_cidr      = local.eks_service_ipv4_cidr
 
   # IAM
-  eks_cluster_role_arn    = module.iam.eks_cluster_role_arn
-  eks_node_role_arn       = module.iam.eks_node_role_arn
-  platform_admin_user_arn = data.aws_iam_user.cluster_admin.arn # aws-3-bootstrap 에서 생성
-  was_role_arn            = module.iam.was_role_arn
-  grafana_role_arn        = module.iam.grafana_role_arn
+  eks_cluster_role_arn      = module.iam.eks_cluster_role_arn
+  eks_node_role_arn         = module.iam.eks_node_role_arn
+  platform_admin_user_arn   = data.aws_iam_user.cluster_admin.arn # aws-3-bootstrap 에서 생성
+  was_role_arn              = module.iam.was_role_arn
+  grafana_role_arn          = module.iam.grafana_role_arn
+  external_secrets_role_arn = module.iam.external_secrets_role_arn
 }

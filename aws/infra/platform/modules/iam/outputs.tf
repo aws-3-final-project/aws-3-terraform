@@ -77,3 +77,13 @@ output "grafana_role_arn" {
     aws_iam_role_policy_attachment.grafana,
   ]
 }
+
+# External Secrets Operator Pod의 Secrets Manager 읽기용 Role ARN
+output "external_secrets_role_arn" {
+  description = "IAM role ARN for External Secrets Operator Pod Identity"
+  value       = aws_iam_role.external_secrets.arn
+
+  depends_on = [
+    aws_iam_role_policy_attachment.external_secrets,
+  ]
+}
