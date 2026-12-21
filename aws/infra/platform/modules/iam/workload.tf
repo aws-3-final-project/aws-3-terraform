@@ -45,3 +45,25 @@ resource "aws_iam_role_policy_attachment" "grafana" {
   role       = aws_iam_role.grafana.name
   policy_arn = aws_iam_policy.grafana_cloudwatch_read.arn
 }
+
+# External Secrets Operator 파드의 Pod Identity용 IAM 역할 생성
+resource "aws_iam_role" "external_secrets" {
+  name               = local.external_secrets_role_name
+  assume_role_policy = data.aws_iam_policy_document.external_secrets_assume_role.json
+
+  tags = {
+    Name = local.external_secrets_role_name
+  }
+}
+
+# 앱 Secret(was-keys · redis-auth)만 읽는 정책 생성
+resource "aws_iam_policy" "external_secrets_read" {
+  name   = "${var.namespace}-iampolicy-external-secrets-read"
+  policy = data.aws_iam_policy_document.external_secrets_read.json
+}
+
+# External Secrets 역할에 Secret 읽기 정책 연결
+resource "aws_iam_role_policy_attachment" "external_secrets" {
+  role       = aws_iam_role.external_secrets.name
+  policy_arn = aws_iam_policy.external_secrets_read.arn
+}

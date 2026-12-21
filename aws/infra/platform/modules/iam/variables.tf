@@ -21,6 +21,12 @@ variable "rds_proxy_resource_id" {
   default     = null
 }
 
+variable "app_secret_arns" {
+  description = "External Secrets Operator 가 읽을 앱 Secret ARN 목록"
+  type        = list(string)
+  default     = []
+}
+
 variable "rds_db_username" {
   description = "WAS가 IAM 인증으로 접속할 데이터베이스 사용자 이름"
   type        = string
