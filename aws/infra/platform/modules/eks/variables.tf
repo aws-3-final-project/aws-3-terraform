@@ -76,3 +76,9 @@ variable "external_secrets_role_arn" {
   type        = string
   nullable    = false
 }
+
+variable "loki_role_arn" {
+  description = "Loki Pod Identity에 연결할 IAM 역할 ARN"
+  type        = string
+  nullable    = false
+}
