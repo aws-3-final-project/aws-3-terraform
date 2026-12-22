@@ -67,3 +67,25 @@ resource "aws_iam_role_policy_attachment" "external_secrets" {
   role       = aws_iam_role.external_secrets.name
   policy_arn = aws_iam_policy.external_secrets_read.arn
 }
+
+# Loki 파드의 Pod Identity용 IAM 역할 생성
+resource "aws_iam_role" "loki" {
+  name               = local.loki_role_name
+  assume_role_policy = data.aws_iam_policy_document.loki_assume_role.json
+
+  tags = {
+    Name = local.loki_role_name
+  }
+}
+
+# Loki의 로그 버킷 접근 정책 생성
+resource "aws_iam_policy" "loki_s3" {
+  name   = "${var.namespace}-iampolicy-loki-s3"
+  policy = data.aws_iam_policy_document.loki_s3.json
+}
+
+# Loki 역할에 로그 버킷 접근 정책 연결
+resource "aws_iam_role_policy_attachment" "loki" {
+  role       = aws_iam_role.loki.name
+  policy_arn = aws_iam_policy.loki_s3.arn
+}

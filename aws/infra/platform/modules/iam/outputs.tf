@@ -87,3 +87,13 @@ output "external_secrets_role_arn" {
     aws_iam_role_policy_attachment.external_secrets,
   ]
 }
+
+# Loki Pod의 로그 버킷 접근용 Role ARN
+output "loki_role_arn" {
+  description = "IAM role ARN for Loki Pod Identity"
+  value       = aws_iam_role.loki.arn
+
+  depends_on = [
+    aws_iam_role_policy_attachment.loki,
+  ]
+}
