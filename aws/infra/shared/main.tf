@@ -1,4 +1,4 @@
-# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53, ACM, Secrets Manager)
+# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53, ACM, Secrets Manager, S3)
 
 # 앱 이미지 저장소
 #   이름에 namespace 를 붙이지 않음: 앱 CI 의 ECR push Role(aws-3-bootstrap)이 이 이름에만 push 할 수 있음
@@ -34,4 +34,12 @@ module "secrets" {
   source = "./modules/secrets"
 
   namespace = local.namespace
+}
+
+# Loki 로그 저장 버킷
+#   platform 의 Loki 역할이 이 이름으로 ARN 을 만듦. 바꾸면 platform/modules/iam/locals.tf 도 고친다
+module "s3" {
+  source = "./modules/s3"
+
+  loki_bucket_name = "${local.namespace}-s3-loki-852138520988"
 }

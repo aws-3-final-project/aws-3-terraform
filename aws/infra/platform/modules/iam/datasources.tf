@@ -288,6 +288,43 @@ data "aws_iam_policy_document" "external_secrets_read" {
   }
 }
 
+data "aws_iam_policy_document" "loki_assume_role" {
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sts:AssumeRole",
+      "sts:TagSession",
+    ]
+
+    principals {
+      type        = "Service"
+      identifiers = ["pods.eks.amazonaws.com"]
+    }
+  }
+}
+
+# Loki 로그 버킷 읽기/쓰기 권한
+data "aws_iam_policy_document" "loki_s3" {
+  statement {
+    sid       = "LokiBucketList"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [local.loki_bucket_arn]
+  }
+
+  statement {
+    sid    = "LokiObjectReadWrite"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+    ]
+    resources = ["${local.loki_bucket_arn}/*"]
+  }
+}
+
 # AWS Environment
 data "aws_partition" "current" {}
 

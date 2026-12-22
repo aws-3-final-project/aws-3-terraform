@@ -43,4 +43,5 @@ module "eks" {
   was_role_arn              = module.iam.was_role_arn
   grafana_role_arn          = module.iam.grafana_role_arn
   external_secrets_role_arn = module.iam.external_secrets_role_arn
+  loki_role_arn             = module.iam.loki_role_arn
 }
