@@ -261,7 +261,7 @@ data "aws_iam_policy_document" "loki_s3" {
     sid       = "LokiBucketList"
     effect    = "Allow"
     actions   = ["s3:ListBucket"]
-    resources = [local.loki_bucket_arn]
+    resources = [local.log_bucket_arn]
   }
 
   statement {
@@ -272,7 +272,7 @@ data "aws_iam_policy_document" "loki_s3" {
       "s3:PutObject",
       "s3:DeleteObject",
     ]
-    resources = ["${local.loki_bucket_arn}/*"]
+    resources = ["${local.log_bucket_arn}/*"]
   }
 }
 
