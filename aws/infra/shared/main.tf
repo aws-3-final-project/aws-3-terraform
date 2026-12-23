@@ -35,13 +35,3 @@ module "secrets" {
 
   namespace = local.namespace
 }
-
-# Loki 로그 버킷은 monitoring 으로 옮겼다 (monitoring/modules/s3). 여기서는 state 에서만 빼고 지우지 않는다
-#   monitoring/s3_import.tf 와 짝. monitoring 까지 apply 가 끝나면 이 블록은 지워도 된다
-removed {
-  from = module.s3
-
-  lifecycle {
-    destroy = false
-  }
-}
