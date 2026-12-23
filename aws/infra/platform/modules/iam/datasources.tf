@@ -255,13 +255,13 @@ data "aws_iam_policy_document" "loki_assume_role" {
   }
 }
 
-# Loki 로그 버킷 읽기/쓰기 권한
+# Loki의 로그 버킷 읽기/쓰기 권한
 data "aws_iam_policy_document" "loki_s3" {
   statement {
     sid       = "LokiBucketList"
     effect    = "Allow"
     actions   = ["s3:ListBucket"]
-    resources = [local.loki_bucket_arn]
+    resources = [local.log_bucket_arn]
   }
 
   statement {
@@ -272,7 +272,7 @@ data "aws_iam_policy_document" "loki_s3" {
       "s3:PutObject",
       "s3:DeleteObject",
     ]
-    resources = ["${local.loki_bucket_arn}/*"]
+    resources = ["${local.log_bucket_arn}/*"]
   }
 }
 
