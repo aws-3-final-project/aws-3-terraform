@@ -1,7 +1,7 @@
 name: azure-plan
 
 # 재사용 워크플로: 직접 실행되지 않고 azure-review.yaml(PR) / azure-stack.yaml(main push)이 호출함
-# 인증: Entra ID Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
+# 인증: 관리 ID 의 Federated Credential (OIDC). azurerm provider / backend 모두 ARM_* 환경 변수로 인증
 on:
   workflow_call:
     inputs:
@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: azure/infra/${{ inputs.stack }}
     # 저장소 Settings > Secrets and variables > Actions > Variables 에 등록
-    #   AZURE_PLAN_CLIENT_ID (plan), AZURE_CLIENT_ID (apply, azure-stack.yaml): 같은 OIDC 앱의 Client ID
+    #   AZURE_PLAN_CLIENT_ID: plan 용 관리 ID (읽기 전용). apply 용 AZURE_CLIENT_ID 는 azure-stack.yaml 에서만 사용
     #   AZURE_STATE_STORAGE_ACCOUNT: state Storage Account 이름
     env:
       ARM_USE_OIDC: "true"
