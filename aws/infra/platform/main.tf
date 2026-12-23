@@ -13,6 +13,40 @@ removed {
   }
 }
 
+# 백업 / 복원 Role 은 backup 으로 옮겼다 (backup/modules/iam). 여기서는 state 에서만 빼고 지우지 않는다
+#   backup/iam_import.tf 와 짝. backup 까지 apply 가 끝나면 이 블록들은 지워도 된다
+removed {
+  from = module.iam.aws_iam_role.backup
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.iam.aws_iam_role_policy_attachment.backup
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.iam.aws_iam_role.restore
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.iam.aws_iam_role_policy_attachment.restore
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 module "iam" {
   source = "./modules/iam"
 
