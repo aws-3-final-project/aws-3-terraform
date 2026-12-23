@@ -65,6 +65,7 @@ module "eks" {
 | 항목 | AWS와 다른 점 |
 |---|---|
 | state | Storage Account의 `tfstate` 컨테이너. key는 `aws-3-terraform/prod/<영역>/terraform.tfstate` |
+| 영역 이름 | AWS의 `backup` 자리에 `failback`이 있음 (리소스 추가 전) |
 | Storage Account 이름 | 코드에 적지 않고 저장소 변수 `AZURE_STATE_STORAGE_ACCOUNT`로 넘김 |
 | 태그 | provider에 `default_tags`가 없어 리소스마다 `tags = local.tags`를 넘김 |
 | 이미지 저장소 | ACR은 레지스트리 하나에 저장소를 모두 담고, 저장소는 첫 push 때 생김. 같은 태그 덮어쓰기를 레지스트리 전체에서 막는 설정이 없어 CI가 커밋 SHA 태그를 써야 함 |

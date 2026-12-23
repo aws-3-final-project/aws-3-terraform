@@ -1,10 +1,11 @@
 name: azure-deploy
 
 # main push -> azure/infra/* 를 정해진 순서로 plan -> 승인 -> apply (구조는 aws-deploy.yaml 과 같음)
-#   shared             독립
-#   network            가장 먼저
-#     ├─ platform      network 가 끝난 뒤
-#     └─ database      network 가 끝난 뒤. platform 과 동시에
+#   shared                독립
+#   network               가장 먼저
+#     ├─ platform         network 가 끝난 뒤
+#     └─ database         network 가 끝난 뒤. platform 과 동시에
+#   monitoring, failback  platform 과 database 가 모두 끝난 뒤. 서로 동시에
 # 변경이 있는 영역만 승인을 요청함. dev push 에서는 실행 안 함 (plan 은 PR 에서 azure-review.yaml 이 함)
 on:
   push:
@@ -66,3 +67,25 @@ jobs:
     uses: ./.github/workflows/azure-stack.yaml
     with:
       stack: database
+
+  monitoring:
+    name: monitoring
+    needs: [platform, database]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/azure-stack.yaml
+    with:
+      stack: monitoring
+
+  failback:
+    name: failback
+    needs: [platform, database]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/azure-stack.yaml
+    with:
+      stack: failback
