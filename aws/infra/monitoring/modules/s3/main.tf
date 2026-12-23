@@ -27,3 +27,38 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "log" {
     }
   }
 }
+
+# 버저닝. 덮어쓰거나 지운 로그를 이전 버전으로 남겨 복구할 수 있게 한다
+resource "aws_s3_bucket_versioning" "log" {
+  bucket = aws_s3_bucket.log.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# 이전 버전 정리. 현재 버전은 만료시키지 않는다 (로그 삭제는 Loki 의 retention_period 가 맡음)
+resource "aws_s3_bucket_lifecycle_configuration" "log" {
+  bucket = aws_s3_bucket.log.id
+
+  rule {
+    id     = "cleanup-noncurrent"
+    status = "Enabled"
+
+    # 버킷 전체에 적용
+    filter {}
+
+    # 이전 버전이 된 지 7일 뒤 삭제
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+
+    # 이전 버전이 없는 삭제 마커 정리
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
+  # 버저닝을 먼저 켠 뒤 적용
+  depends_on = [aws_s3_bucket_versioning.log]
+}
