@@ -303,6 +303,67 @@ apply 시 리소스 교체·삭제가 일어나는 변경은 타입 뒤에 `!`�
 > `sensitive = true`는 출력만 가리고 state에는 값이 그대로 남습니다.
 > 실수로 올렸다면 커밋을 지우는 것으로는 부족합니다. 키를 즉시 폐기하고 관리자에게 알리세요.
 
+## 비밀번호 변경 (3개월마다)
+
+1 · 4 · 7 · 10월 1일에 사람이 바꿉니다. 알림은 EKS의 Alertmanager가 Slack으로 보냅니다. (`aws-3-deploy`에 알림 규칙 추가 전)
+
+| Secret | 방법 |
+|---|---|
+| `kdt6-aws3-final-prod-secret-redis-auth` | 아래 절차. **redis · was를 다시 시작하므로 모든 사용자가 다시 로그인합니다** |
+| `kdt6-aws3-final-prod-secret-grafana-admin` | 아래 절차 |
+| RDS 관리자 (`rds!db-...`) | AWS가 90일마다 자동으로 바꿈. 할 일 없음 |
+| `kdt6-aws3-final-prod-secret-was-keys` | **바꾸지 않습니다.** DB 암호화 키라서 바꾸면 기존 데이터를 읽지 못합니다 |
+
+### 변경 절차
+
+macOS · Linux · WSL 터미널에서 실행합니다. 예시는 Redis이며, Grafana는 `SECRET`과 2 · 3번 명령만 다릅니다.
+
+1. 지금 값에 백업 라벨을 붙입니다. 라벨이 붙은 버전은 자동으로 정리되지 않습니다.
+
+   ```bash
+   export AWS_REGION=ap-northeast-2
+   SECRET=kdt6-aws3-final-prod-secret-redis-auth   # Grafana: kdt6-aws3-final-prod-secret-grafana-admin
+   OLD=$(aws secretsmanager list-secret-version-ids --secret-id "$SECRET" \
+     --query "Versions[?contains(VersionStages, 'AWSCURRENT')].VersionId" --output text)
+   aws secretsmanager update-secret-version-stage --secret-id "$SECRET" \
+     --version-stage "backup-$(date +%Y%m%d)" --move-to-version-id "$OLD"
+   ```
+
+2. 새 값을 넣습니다.
+
+   ```bash
+   # Redis
+   aws secretsmanager put-secret-value --secret-id "$SECRET" \
+     --secret-string "{\"password\":\"$(openssl rand -hex 32)\"}"
+   # Grafana
+   aws secretsmanager put-secret-value --secret-id "$SECRET" \
+     --secret-string "{\"admin-user\":\"admin\",\"admin-password\":\"$(openssl rand -base64 24)\"}"
+   ```
+
+3. 클러스터에 바로 반영하고 다시 시작합니다. 첫 명령을 생략하면 최대 1시간 뒤에 반영됩니다. `kubectl get externalsecret`의 `STATUS`가 `SecretSynced`인지 보고 다시 시작합니다.
+
+   ```bash
+   # Redis
+   kubectl -n vitapet annotate externalsecret redis-auth force-sync="$(date +%s)" --overwrite
+   kubectl -n vitapet get externalsecret redis-auth
+   kubectl -n vitapet rollout restart deploy/redis deploy/was
+   # Grafana
+   kubectl -n monitoring annotate externalsecret grafana-admin force-sync="$(date +%s)" --overwrite
+   kubectl -n monitoring get externalsecret grafana-admin
+   kubectl -n monitoring rollout restart deploy/monitoring-grafana
+   ```
+
+### 되돌리기
+
+1번을 실행한 터미널에서 이전 버전을 다시 현재 값으로 지정하고, 3번을 다시 실행합니다. 터미널을 닫았다면 `list-secret-version-ids`에서 `backup-<날짜>` 라벨이 붙은 버전 ID를 `OLD`에 넣습니다.
+
+```bash
+NEW=$(aws secretsmanager list-secret-version-ids --secret-id "$SECRET" \
+  --query "Versions[?contains(VersionStages, 'AWSCURRENT')].VersionId" --output text)
+aws secretsmanager update-secret-version-stage --secret-id "$SECRET" \
+  --version-stage AWSCURRENT --move-to-version-id "$OLD" --remove-from-version-id "$NEW"
+```
+
 ## 로컬 환경
 
 - Terraform **1.17.x** (CI는 `.terraform-version`과 같은 버전 사용)
