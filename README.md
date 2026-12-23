@@ -14,8 +14,11 @@ aws/
     monitoring/ 운영 모니터링 (리소스 추가 전)
     */modules/  위 5개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
   .tflint.hcl
-azure/          aws/와 같은 구조 (리소스 추가 전)
-  infra/{shared,network,platform,database}/modules/
+azure/          aws/와 같은 구조
+  infra/
+    shared/     ACR
+    network/, platform/, database/  (리소스 추가 전)
+    */modules/  위 4개 영역마다 있음
   .tflint.hcl
 ```
 
@@ -62,6 +65,7 @@ module "eks" {
 | state | Storage Account의 `tfstate` 컨테이너. key는 `aws-3-terraform/prod/<영역>/terraform.tfstate` |
 | Storage Account 이름 | 코드에 적지 않고 저장소 변수 `AZURE_STATE_STORAGE_ACCOUNT`로 넘김 |
 | 태그 | provider에 `default_tags`가 없어 리소스마다 `tags = local.tags`를 넘김 |
+| 이미지 저장소 | ACR은 레지스트리 하나에 저장소를 모두 담고, 저장소는 첫 push 때 생김. 같은 태그 덮어쓰기를 레지스트리 전체에서 막는 설정이 없어 CI가 커밋 SHA 태그를 써야 함 |
 | 네트워크 값 읽기 | `platform`, `database`의 `datasources.tf`가 주석 상태. `network`를 처음 apply한 뒤 해제 (state가 없을 때 읽으면 plan이 실패함) |
 
 ### 다른 Region에 리소스 만들기
