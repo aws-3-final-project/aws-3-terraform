@@ -1,4 +1,4 @@
-# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53, ACM, Secrets Manager, S3)
+# shared: 다른 영역과 무관한 공용 리소스 (ECR, Route 53, ACM, Secrets Manager)
 
 # 앱 이미지 저장소
 #   이름에 namespace 를 붙이지 않음: 앱 CI 의 ECR push Role(aws-3-bootstrap)이 이 이름에만 push 할 수 있음
@@ -36,10 +36,12 @@ module "secrets" {
   namespace = local.namespace
 }
 
-# 로그 저장 버킷 (Loki 등)
-#   platform 의 Loki 역할이 이 이름으로 ARN 을 만듦. 바꾸면 platform/modules/iam/locals.tf 도 고친다
-module "s3" {
-  source = "./modules/s3"
+# Loki 로그 버킷은 monitoring 으로 옮겼다 (monitoring/modules/s3). 여기서는 state 에서만 빼고 지우지 않는다
+#   monitoring/s3_import.tf 와 짝. monitoring 까지 apply 가 끝나면 이 블록은 지워도 된다
+removed {
+  from = module.s3
 
-  log_bucket_name = "${local.namespace}-s3-log-852138520988"
+  lifecycle {
+    destroy = false
+  }
 }
