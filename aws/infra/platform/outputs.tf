@@ -8,16 +8,6 @@ output "rds_monitoring_role_arn" {
   value       = module.iam.rds_monitoring_role_arn
 }
 
-output "backup_role_arn" {
-  description = "IAM role ARN for AWS Backup"
-  value       = module.iam.backup_role_arn
-}
-
-output "restore_role_arn" {
-  description = "IAM role ARN for AWS Backup Restore"
-  value       = module.iam.restore_role_arn
-}
-
 output "eks_cluster_name" {
   description = "EKS 클러스터 이름"
   value       = module.eks.cluster_name

@@ -6,8 +6,9 @@ name: aws-deploy
 #     ├─ platform      network 가 끝난 뒤 (network state 의 output 을 읽음)
 #     └─ database      network 가 끝난 뒤. platform 과 동시에
 #   monitoring         platform, database 가 끝난 뒤 (EKS / RDS 를 data source 로 읽음)
+#   backup             platform, database 가 끝난 뒤. monitoring 과 동시에
 # 영역(stack)마다 state 가 다르고, plan / 승인 / apply 도 따로 함 (aws-stack.yaml)
-# 항상 5개를 모두 plan 하고, 변경이 있는 영역만 승인을 요청함
+# 항상 6개를 모두 plan 하고, 변경이 있는 영역만 승인을 요청함
 #   바뀐 폴더만 골라 실행하지 않는 이유: 대기 중이던 실행이 최신 push 로 대체되거나 이전 apply 가 실패했을 때
 #   그 변경이 빠지지 않게 하려고
 # dev push 에서는 실행 안 함: plan 은 PR 에서 aws-review.yaml 이 이미 했고, dev 환경은 만들지 않음
@@ -84,3 +85,15 @@ jobs:
     uses: ./.github/workflows/aws-stack.yaml
     with:
       stack: monitoring
+
+  # platform 이 백업 Role 을 state 에서 뺀 뒤에 import 해야 하므로 platform 다음에 실행
+  backup:
+    name: backup
+    needs: [platform, database]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/aws-stack.yaml
+    with:
+      stack: backup
