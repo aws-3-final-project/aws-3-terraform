@@ -14,7 +14,7 @@ jobs:
   plan:
     name: plan
     permissions:
-      id-token: write # Azure OIDC (plan / apply 공용 앱)
+      id-token: write # Azure OIDC (plan 용 관리 ID)
       contents: read
     uses: ./.github/workflows/azure-plan.yaml
     with:
@@ -27,7 +27,7 @@ jobs:
     if: needs.plan.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write # Azure OIDC (plan / apply 공용 앱)
+      id-token: write # Azure OIDC (apply 용 관리 ID)
       contents: read
     # aws 와 같은 environment 사용. 승인 후에만 실행되고, OIDC subject 는 environment:production
     environment: production

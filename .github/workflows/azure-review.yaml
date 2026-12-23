@@ -85,8 +85,7 @@ jobs:
           hide-progress: true
 
   # 영역별로 azure-plan.yaml 호출. state 가 나뉘어 있어 4개를 각각 plan
-  #   PR 대상이 dev 여도 운영 state 기준 (plan 만 실행). aws 와 달리 앱에 쓰기 권한이 있으므로
-  #   워크플로를 바꾼 PR 은 주의해서 볼 것
+  #   PR 대상이 dev 여도 운영 state 기준 (읽기 전용 관리 ID 로 plan 만 실행)
   #   영역을 추가하면 azure-deploy.yaml 에도 job 을 추가할 것
   plan:
     name: plan (${{ matrix.stack }})
@@ -97,7 +96,7 @@ jobs:
       matrix:
         stack: [shared, network, platform, database]
     permissions:
-      id-token: write # Azure OIDC (plan / apply 공용 앱)
+      id-token: write # Azure OIDC (plan 용 관리 ID)
       contents: read
     uses: ./.github/workflows/azure-plan.yaml
     with:
