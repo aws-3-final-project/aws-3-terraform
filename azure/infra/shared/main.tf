@@ -1,2 +1,15 @@
-# shared: 다른 영역과 무관한 공용 리소스 (ACR 등, 아직 리소스 없음)
-#   modules/<이름> 에 모듈로 만들고 여기서 불러씀
+# shared: 다른 영역과 무관한 공용 리소스 (ACR)
+
+# 앱 이미지 저장소
+#   저장소 이름은 AWS ECR 과 같음 (aws-3-was, aws-3-web)
+module "acr" {
+  source = "./modules/acr"
+
+  name                = "${replace(local.namespace, "-", "")}acr" # 이름에 '-' 를 쓸 수 없음
+  resource_group_name = data.azurerm_resource_group.this.name
+  location            = data.azurerm_resource_group.this.location
+
+  repository_names = ["aws-3-was", "aws-3-web"]
+
+  tags = local.tags
+}
