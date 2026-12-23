@@ -5,6 +5,7 @@ output "backup_role_arn" {
 
   depends_on = [
     aws_iam_role_policy_attachment.backup,
+    aws_iam_role_policy_attachment.s3_backup,
   ]
 }
 
@@ -15,5 +16,6 @@ output "restore_role_arn" {
 
   depends_on = [
     aws_iam_role_policy_attachment.restore,
+    aws_iam_role_policy_attachment.s3_restore,
   ]
 }
