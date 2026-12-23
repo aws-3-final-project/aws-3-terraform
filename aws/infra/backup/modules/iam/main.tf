@@ -29,3 +29,15 @@ resource "aws_iam_role_policy_attachment" "restore" {
   role       = aws_iam_role.restore.name
   policy_arn = data.aws_iam_policy.restore.arn
 }
+
+# 백업 역할에 S3 백업 정책 연결
+resource "aws_iam_role_policy_attachment" "s3_backup" {
+  role       = aws_iam_role.backup.name
+  policy_arn = data.aws_iam_policy.s3_backup.arn
+}
+
+# 복구 역할에 S3 복원 정책 연결
+resource "aws_iam_role_policy_attachment" "s3_restore" {
+  role       = aws_iam_role.restore.name
+  policy_arn = data.aws_iam_policy.s3_restore.arn
+}
