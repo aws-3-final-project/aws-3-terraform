@@ -13,3 +13,14 @@ module "acr" {
 
   tags = local.tags
 }
+
+# Key Vault
+module "key_vault" {
+  source = "./modules/key-vault"
+
+  name                = "${replace(local.namespace, "-", "")}kv" # 이름에 '-' 를 쓸 수 없음
+  resource_group_name = data.azurerm_resource_group.this.name
+  location            = data.azurerm_resource_group.this.location
+
+  tags = local.tags
+}
