@@ -29,7 +29,7 @@ module "acm" {
   zone_id     = module.route53.zone_id
 }
 
-# 앱 비밀 값 Secret (was-keys · redis-auth · grafana-admin). 값은 CLI 로 한 번 넣는다
+# 앱 비밀 값 Secret (was-keys · redis-auth · grafana-admin · alertmanager-slack). 값은 CLI 로 한 번 넣는다
 module "secrets" {
   source = "./modules/secrets"
 
