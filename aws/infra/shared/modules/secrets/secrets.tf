@@ -46,3 +46,16 @@ resource "aws_secretsmanager_secret" "grafana_admin" {
     Name = "${var.namespace}-secret-grafana-admin"
   }
 }
+
+# Alertmanager 가 알림을 보낼 Slack Incoming Webhook 주소 (kube-prometheus-stack 의 Secret alertmanager-slack)
+#   값: {"webhook-url":"<Slack Webhook URL>"}
+#   주소를 아는 사람은 누구나 채널에 글을 쓸 수 있으므로 Git 과 state 에 남기지 않는다
+resource "aws_secretsmanager_secret" "alertmanager_slack" {
+  name                    = "${var.namespace}-secret-alertmanager-slack"
+  description             = "VitaPet Alertmanager Slack Webhook 주소"
+  recovery_window_in_days = 7
+
+  tags = {
+    Name = "${var.namespace}-secret-alertmanager-slack"
+  }
+}

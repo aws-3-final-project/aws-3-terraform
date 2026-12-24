@@ -23,5 +23,6 @@ locals {
     "${local.namespace}-secret-was-keys",
     "${local.namespace}-secret-redis-auth",
     "${local.namespace}-secret-grafana-admin",
+    "${local.namespace}-secret-alertmanager-slack",
   ]
 }
