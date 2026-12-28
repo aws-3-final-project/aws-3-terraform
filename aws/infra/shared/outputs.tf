@@ -22,3 +22,8 @@ output "secret_names" {
   description = "앱 Secret 이름 (값은 CLI 로 넣는다: aws-3-deploy README)"
   value       = module.secrets.secret_names
 }
+
+output "management_instance_id" {
+  description = "SSM 접속 대상 Management EC2 인스턴스 ID"
+  value       = module.management.instance_id
+}
