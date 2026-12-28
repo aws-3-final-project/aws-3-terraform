@@ -7,7 +7,7 @@ AWS / Azure 인프라를 Terraform으로 관리하는 저장소입니다. **팀 
 ```text
 aws/
   infra/        폴더 하나 = state 하나. 여기서 plan / apply (환경은 운영(prod) 하나)
-    shared/     ECR, Route 53, ACM, 앱 Secret (Secrets Manager)
+    shared/     ECR, Route 53, ACM, 앱 Secret (Secrets Manager), 관리용 EC2
     network/    VPC, 서브넷, 라우팅, NAT, VPC Endpoint
     platform/   EKS, 노드 IAM (리소스 추가 전)
     database/   RDS, RDS Proxy (리소스 추가 전)
@@ -37,7 +37,7 @@ azure/          aws/와 같은 구조
 
 | 영역 | state key (`kdt6-aws3-final-tfstate-852138520988` 버킷) | 먼저 있어야 하는 것 |
 |---|---|---|
-| `shared` | `aws-3-terraform/prod/shared/terraform.tfstate` | 없음 |
+| `shared` | `aws-3-terraform/prod/shared/terraform.tfstate` | `network`, `platform` (관리용 EC2, NLB 조회) |
 | `network` | `aws-3-terraform/prod/network/terraform.tfstate` | 없음 |
 | `platform` | `aws-3-terraform/prod/platform/terraform.tfstate` | `network` |
 | `database` | `aws-3-terraform/prod/database/terraform.tfstate` | `network` |
