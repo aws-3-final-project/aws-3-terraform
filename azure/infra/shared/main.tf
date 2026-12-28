@@ -8,6 +8,7 @@ module "acr" {
   name                = "${replace(local.namespace, "-", "")}acr" # 이름에 '-' 를 쓸 수 없음
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
+  sku                 = "Premium" # AKS 가 Private Endpoint 로 이미지를 받으려면 Premium 이어야 함
 
   repository_names = ["aws-3-was", "aws-3-web"]
 
