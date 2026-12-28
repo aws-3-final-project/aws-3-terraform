@@ -12,3 +12,8 @@ output "acr_login_server" {
   description = "ACR 주소 (앱 CI 의 docker login)"
   value       = module.acr.login_server
 }
+
+output "key_vault_id" {
+  description = "Key Vault ID (platform 에서 External Secrets 에 읽기 역할을 줄 때 사용)"
+  value       = module.key_vault.id
+}
