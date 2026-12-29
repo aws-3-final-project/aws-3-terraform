@@ -77,3 +77,8 @@ variable "grafana_identity_id" {
   description = "Grafana Pod에 연결할 Managed Identity ID"
   type        = string
 }
+
+variable "was_identity_id" {
+  description = "WAS Pod에 연결할 Managed Identity ID"
+  type        = string
+}

@@ -18,3 +18,12 @@ resource "azurerm_federated_identity_credential" "grafana" {
   subject                   = "system:serviceaccount:monitoring:grafana" # aws-3-deploy Grafana SA 이름과 맞출 것
   audience                  = ["api://AzureADTokenExchange"]
 }
+
+# WAS 파드에 MySQL 접속용 Managed Identity 연결
+resource "azurerm_federated_identity_credential" "was" {
+  name                      = "aks-was"
+  user_assigned_identity_id = var.was_identity_id
+  issuer                    = azurerm_kubernetes_cluster.this.oidc_issuer_url
+  subject                   = "system:serviceaccount:vitapet:was" # aws-3-deploy WAS SA 이름과 맞출 것
+  audience                  = ["api://AzureADTokenExchange"]
+}

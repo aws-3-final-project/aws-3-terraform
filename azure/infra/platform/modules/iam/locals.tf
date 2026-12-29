@@ -6,4 +6,5 @@ locals {
   # Pod 용
   external_secrets_identity_name = "${var.namespace}-external-secrets"
   grafana_identity_name          = "${var.namespace}-grafana"
+  was_identity_name              = "${var.namespace}-was"
 }

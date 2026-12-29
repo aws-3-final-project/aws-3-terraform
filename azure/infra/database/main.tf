@@ -17,5 +17,12 @@ module "mysql" {
   password_version    = var.mysql_password_version
   ha_enabled          = var.mysql_ha_enabled
   restore_mode        = var.mysql_restore_mode
-  tags                = local.tags
+
+  # Entra ID 인증
+  identity_id           = data.azurerm_user_assigned_identity.mysql[0].id
+  entra_admin_login     = var.mysql_entra_admin.login
+  entra_admin_object_id = var.mysql_entra_admin.object_id
+  tenant_id             = data.azurerm_client_config.current.tenant_id
+
+  tags = local.tags
 }
