@@ -23,3 +23,24 @@ output "aks_node_identity_principal_id" {
   description = "AKS Node Managed Identity Principal ID"
   value       = data.azurerm_user_assigned_identity.aks_node.principal_id
 }
+
+# Pod 용 Identity
+output "external_secrets_identity_id" {
+  description = "External Secrets Managed Identity ID"
+  value       = data.azurerm_user_assigned_identity.external_secrets.id
+}
+
+output "external_secrets_identity_client_id" {
+  description = "External Secrets Managed Identity Client ID"
+  value       = data.azurerm_user_assigned_identity.external_secrets.client_id
+}
+
+output "grafana_identity_id" {
+  description = "Grafana Managed Identity ID"
+  value       = data.azurerm_user_assigned_identity.grafana.id
+}
+
+output "grafana_identity_client_id" {
+  description = "Grafana Managed Identity Client ID"
+  value       = data.azurerm_user_assigned_identity.grafana.client_id
+}

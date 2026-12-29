@@ -32,6 +32,10 @@ module "aks" {
   node_identity_client_id    = module.iam.aks_node_identity_client_id
   node_identity_principal_id = module.iam.aks_node_identity_principal_id
 
+  # Pod Identity
+  external_secrets_identity_id = module.iam.external_secrets_identity_id
+  grafana_identity_id          = module.iam.grafana_identity_id
+
   tags = local.tags
 }
 
