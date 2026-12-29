@@ -51,3 +51,8 @@ output "grafana_identity_client_id" {
   description = "Grafana Managed Identity Client ID"
   value       = module.iam.grafana_identity_client_id
 }
+
+output "was_identity_client_id" {
+  description = "WAS Managed Identity Client ID"
+  value       = module.iam.was_identity_client_id
+}

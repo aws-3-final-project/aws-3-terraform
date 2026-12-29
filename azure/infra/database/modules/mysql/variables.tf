@@ -14,3 +14,8 @@ variable "admin_password" {
   sensitive = true
   ephemeral = true
 }
+
+variable "identity_id" { type = string }
+variable "entra_admin_login" { type = string }
+variable "entra_admin_object_id" { type = string }
+variable "tenant_id" { type = string }

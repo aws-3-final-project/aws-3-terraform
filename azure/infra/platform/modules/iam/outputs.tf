@@ -44,3 +44,13 @@ output "grafana_identity_client_id" {
   description = "Grafana Managed Identity Client ID"
   value       = data.azurerm_user_assigned_identity.grafana.client_id
 }
+
+output "was_identity_id" {
+  description = "WAS Managed Identity ID"
+  value       = data.azurerm_user_assigned_identity.was.id
+}
+
+output "was_identity_client_id" {
+  description = "WAS Managed Identity Client ID"
+  value       = data.azurerm_user_assigned_identity.was.client_id
+}
