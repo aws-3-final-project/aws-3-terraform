@@ -12,3 +12,8 @@ output "acr_login_server" {
   description = "ACR 주소 (앱 CI 의 docker login)"
   value       = module.acr.login_server
 }
+
+output "dr_blob" {
+  description = "AWS S3 백업 수신용 계정과 dr-inbound 컨테이너의 ID 및 URL"
+  value       = module.dr_blob.storage
+}
