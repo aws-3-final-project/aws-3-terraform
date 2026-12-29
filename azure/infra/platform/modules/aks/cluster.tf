@@ -40,6 +40,7 @@ resource "azurerm_kubernetes_cluster" "this" {
     node_count                  = var.system_node_count
     zones                       = ["1", "2", "3"]
     vnet_subnet_id              = var.private_app_subnet_id
+    node_labels                 = { role = "monitoring" } # 모니터링 Pod 의 nodeSelector 와 같은 값
 
     upgrade_settings {
       max_surge = "10%"
