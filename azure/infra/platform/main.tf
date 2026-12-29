@@ -34,3 +34,22 @@ module "aks" {
 
   tags = local.tags
 }
+
+module "management" {
+  source = "./modules/management"
+
+  namespace           = local.namespace
+  resource_group_name = data.azurerm_resource_group.this.name
+  location            = "koreacentral" # network 와 같아야 함
+
+  # Network
+  bastion_subnet_id      = data.terraform_remote_state.network.outputs.bastion_subnet_id
+  private_mgmt_subnet_id = data.terraform_remote_state.network.outputs.private_mgmt_subnet_id
+
+  # Management VM
+  vm_size              = local.mgmt_vm_size
+  admin_ssh_public_key = local.mgmt_admin_ssh_public_key
+  kubernetes_version   = local.aks_version
+
+  tags = local.tags
+}
