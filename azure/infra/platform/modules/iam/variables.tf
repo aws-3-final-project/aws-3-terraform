@@ -4,16 +4,6 @@ variable "namespace" {
 }
 
 variable "resource_group_name" {
-  description = "Managed Identity를 만들 리소스 그룹"
+  description = "Managed Identity가 있는 리소스 그룹"
   type        = string
-}
-
-variable "location" {
-  description = "Managed Identity를 만들 Region"
-  type        = string
-}
-
-variable "tags" {
-  description = "리소스 태그"
-  type        = map(string)
 }
