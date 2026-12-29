@@ -2,4 +2,8 @@
 locals {
   aks_cluster_identity_name = "${var.namespace}-aks"
   aks_node_identity_name    = "${var.namespace}-aks-kubelet"
+
+  # Pod 용
+  external_secrets_identity_name = "${var.namespace}-external-secrets"
+  grafana_identity_name          = "${var.namespace}-grafana"
 }
