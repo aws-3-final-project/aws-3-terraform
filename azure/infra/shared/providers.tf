@@ -20,5 +20,6 @@ terraform {
 
 # 인증과 구독은 ARM_* 환경 변수로 받음 (azure-plan.yaml, azure-stack.yaml)
 provider "azurerm" {
+  storage_use_azuread = true
   features {}
 }
