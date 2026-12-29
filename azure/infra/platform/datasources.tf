@@ -9,7 +9,7 @@ data "azurerm_resource_group" "this" {
 }
 
 # network state 의 output 을 읽기만 함 (여기서 apply 해도 네트워크는 바뀌지 않음)
-#   사용: data.terraform_remote_state.network.outputs.<이름>
+#  사용: data.terraform_remote_state.network.outputs.<이름>
 data "terraform_remote_state" "network" {
   backend = "azurerm"
 
