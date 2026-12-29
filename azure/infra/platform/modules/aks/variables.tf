@@ -67,3 +67,13 @@ variable "node_identity_principal_id" {
   description = "AKS Node Managed Identity Principal ID"
   type        = string
 }
+
+variable "external_secrets_identity_id" {
+  description = "External Secrets Pod에 연결할 Managed Identity ID"
+  type        = string
+}
+
+variable "grafana_identity_id" {
+  description = "Grafana Pod에 연결할 Managed Identity ID"
+  type        = string
+}

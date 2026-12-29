@@ -40,3 +40,14 @@ output "mgmt_vm_name" {
   description = "관리 VM 이름"
   value       = module.management.vm_name
 }
+
+# Pod 용 Identity. aws-3-deploy 의 ServiceAccount 에 넣을 값
+output "external_secrets_identity_client_id" {
+  description = "External Secrets Managed Identity Client ID"
+  value       = module.iam.external_secrets_identity_client_id
+}
+
+output "grafana_identity_client_id" {
+  description = "Grafana Managed Identity Client ID"
+  value       = module.iam.grafana_identity_client_id
+}
