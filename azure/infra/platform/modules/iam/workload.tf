@@ -12,3 +12,9 @@ data "azurerm_user_assigned_identity" "grafana" {
   name                = local.grafana_identity_name
   resource_group_name = var.resource_group_name
 }
+
+# WAS: MySQL 에 Entra ID 토큰으로 접속 (Azure 역할 없음, 권한은 MySQL 안에서 부여)
+data "azurerm_user_assigned_identity" "was" {
+  name                = local.was_identity_name
+  resource_group_name = var.resource_group_name
+}

@@ -30,3 +30,13 @@ ephemeral "azurerm_key_vault_secret" "mysql" {
   name         = var.mysql_admin_secret_name
   key_vault_id = data.azurerm_key_vault.dr[0].id
 }
+
+# MySQL 서버가 Entra ID 로그인을 처리할 때 쓰는 Managed Identity. Graph 권한과 함께 azure-bootstrap 에서 만든다.
+data "azurerm_user_assigned_identity" "mysql" {
+  count               = var.dr_enabled ? 1 : 0
+  name                = "${local.namespace}-mysql"
+  resource_group_name = data.azurerm_resource_group.this[0].name
+}
+
+# Entra ID 관리자를 등록할 테넌트
+data "azurerm_client_config" "current" {}

@@ -36,3 +36,15 @@ variable "mysql_restore_mode" {
   type        = bool
   default     = true
 }
+
+variable "mysql_entra_admin" {
+  description = "MySQL Entra ID 관리자 그룹. 서버당 1개만 등록할 수 있고 구성원 모두 DB 관리자가 된다."
+  type = object({
+    login     = string
+    object_id = string
+  })
+  default = {
+    login     = "kdt6-aws3-final-prod-cluster-admin"
+    object_id = "78758d3d-e919-4fb5-8e1d-fc2012751270"
+  }
+}

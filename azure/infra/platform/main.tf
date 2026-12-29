@@ -35,6 +35,7 @@ module "aks" {
   # Pod Identity
   external_secrets_identity_id = module.iam.external_secrets_identity_id
   grafana_identity_id          = module.iam.grafana_identity_id
+  was_identity_id              = module.iam.was_identity_id
 
   tags = local.tags
 }

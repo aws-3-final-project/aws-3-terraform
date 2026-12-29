@@ -15,6 +15,12 @@ resource "azurerm_mysql_flexible_server" "this" {
   administrator_password_wo         = var.admin_password
   administrator_password_wo_version = var.password_version
 
+  # Entra ID 로그인을 처리할 때 Microsoft Graph 를 조회하는 ID
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [var.identity_id]
+  }
+
   storage {
     size_gb           = 32
     auto_grow_enabled = true
@@ -26,7 +32,6 @@ resource "azurerm_mysql_flexible_server" "this" {
       mode = "ZoneRedundant"
     }
   }
-
 }
 
 # 스키마와 테이블은 원본 덤프에서 복원한다.
@@ -43,4 +48,17 @@ resource "azurerm_mysql_flexible_server_configuration" "mysql" {
   value               = each.value
   resource_group_name = var.resource_group_name
   server_name         = azurerm_mysql_flexible_server.this.name
+}
+
+# Entra ID 관리자. WAS 용 DB 사용자는 이 관리자로 접속해 만든다.
+#   dradmin 암호 로그인도 복원에 쓰므로 aad_auth_only 는 켜지 않는다.
+resource "azurerm_mysql_flexible_server_active_directory_administrator" "this" {
+  server_id   = azurerm_mysql_flexible_server.this.id
+  identity_id = var.identity_id
+  login       = var.entra_admin_login
+  object_id   = var.entra_admin_object_id
+  tenant_id   = var.tenant_id
+
+  # 서버 설정 변경과 겹치지 않게 순서대로 적용
+  depends_on = [azurerm_mysql_flexible_server_configuration.mysql]
 }
