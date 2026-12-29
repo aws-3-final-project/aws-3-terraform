@@ -1,7 +1,7 @@
 variable "dr_enabled" {
   description = "DR 복원부터 AWS 복귀 검증까지 true 유지. false로 변경 후 apply하면 Azure DB가 삭제된다."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "state_storage_account_name" {
@@ -28,11 +28,11 @@ variable "mysql_password_version" {
 variable "mysql_ha_enabled" {
   description = "true면 General Purpose와 영역 중복 HA, false면 시험용 B2s."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "mysql_restore_mode" {
   description = "MySQL Shell로 덤프를 적재할 때만 local_infile을 허용한다."
   type        = bool
-  default     = false
+  default     = true
 }
