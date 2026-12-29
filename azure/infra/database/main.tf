@@ -1,3 +1,21 @@
-# database: 관리형 DB (아직 리소스 없음)
-#   modules/<이름> 에 모듈로 만들고 여기서 불러씀
-#   네트워크 값은 datasources.tf 로 읽음. platform state 는 참조하지 않음
+# network 스택에서 MySQL 전용 위임 서브넷과 NSG를 준비한다.
+# platform state와 독립적으로 DB를 먼저 복원할 수 있다.
+locals {
+  network = var.dr_enabled ? data.terraform_remote_state.network[0].outputs : null
+}
+
+module "mysql" {
+  count  = var.dr_enabled ? 1 : 0
+  source = "./modules/mysql"
+
+  name                = "${local.namespace}-mysql"
+  resource_group_name = data.azurerm_resource_group.this[0].name
+  location            = "koreacentral" # VNet과 동일한 리전
+  private_dns_zone_id = local.network.mysql_private_dns_zone_id
+  delegated_subnet_id = local.network.private_db_subnet_id
+  admin_password      = jsondecode(ephemeral.azurerm_key_vault_secret.mysql[0].value).password
+  password_version    = var.mysql_password_version
+  ha_enabled          = var.mysql_ha_enabled
+  restore_mode        = var.mysql_restore_mode
+  tags                = local.tags
+}
