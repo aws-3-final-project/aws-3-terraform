@@ -64,19 +64,6 @@ data "aws_iam_policy" "eks_node" {
 }
 
 # Database
-data "aws_iam_policy_document" "rds_proxy_assume_role" {
-  statement {
-    effect = "Allow"
-
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["rds.amazonaws.com"]
-    }
-  }
-}
-
 data "aws_iam_policy_document" "rds_monitoring_assume_role" {
   statement {
     effect = "Allow"
@@ -97,32 +84,6 @@ data "aws_iam_policy" "rds_monitoring" {
     postcondition {
       condition     = can(regex("^arn:[^:]+:iam::aws:policy/", self.arn))
       error_message = "AmazonRDSEnhancedMonitoringRole 정책은 AWS 관리형 정책이어야 합니다."
-    }
-  }
-}
-
-data "aws_iam_policy_document" "rds_proxy_secrets" {
-  count = can(regex("^arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+$", var.rds_secret_arn)) ? 1 : 0
-
-  statement {
-    effect    = "Allow"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [var.rds_secret_arn]
-  }
-
-  dynamic "statement" {
-    for_each = can(regex("^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.rds_secret_kms_key_arn)) ? [var.rds_secret_kms_key_arn] : []
-
-    content {
-      effect    = "Allow"
-      actions   = ["kms:Decrypt"]
-      resources = [statement.value]
-
-      condition {
-        test     = "StringEquals"
-        variable = "kms:ViaService"
-        values   = ["secretsmanager.${data.aws_region.current.region}.${data.aws_partition.current.dns_suffix}"]
-      }
     }
   }
 }

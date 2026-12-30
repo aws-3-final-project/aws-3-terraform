@@ -17,13 +17,6 @@ data "aws_db_instance" "rds" {
   db_instance_identifier = "${local.namespace}-rds"
 }
 
-# RDS 관리자 시크릿 KMS 키 조회
-data "aws_kms_key" "rds_master" {
-  count = try(trimspace(data.aws_db_instance.rds[0].master_user_secret[0].kms_key_id) != "", false) ? 1 : 0
-
-  key_id = data.aws_db_instance.rds[0].master_user_secret[0].kms_key_id
-}
-
 # EKS 운영 관리자 IAM 사용자 (aws-3-bootstrap/aws-bootstrap 에서 생성)
 data "aws_iam_user" "cluster_admin" {
   user_name = "${local.namespace}-cluster-admin"
