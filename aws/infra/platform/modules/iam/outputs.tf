@@ -38,16 +38,6 @@ output "rds_monitoring_role_arn" {
   ]
 }
 
-# WAS Pod의 RDS Proxy IAM 인증 접속용 Role ARN
-output "was_role_arn" {
-  description = "IAM role ARN for WAS Pod Identity"
-  value       = aws_iam_role.was.arn
-
-  depends_on = [
-    aws_iam_role_policy_attachment.was,
-  ]
-}
-
 # Grafana Pod의 CloudWatch 조회용 Role ARN
 output "grafana_role_arn" {
   description = "IAM role ARN for Grafana Pod Identity"

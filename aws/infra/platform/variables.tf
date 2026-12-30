@@ -4,10 +4,3 @@ variable "lookup_rds_secret" {
   default     = true
   nullable    = false
 }
-
-variable "lookup_rds_proxy" {
-  description = "기존 RDS Proxy 조회 여부"
-  type        = bool
-  default     = true
-  nullable    = false
-}
