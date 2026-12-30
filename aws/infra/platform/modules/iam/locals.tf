@@ -4,7 +4,6 @@ locals {
   eks_node_role_name    = "${var.namespace}-iamrole-eks-node"
 
   # Database
-  rds_proxy_role_name      = "${var.namespace}-iamrole-rds-proxy"
   rds_monitoring_role_name = "${var.namespace}-iamrole-rds-monitoring"
 
   # Workload

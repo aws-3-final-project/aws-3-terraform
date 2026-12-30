@@ -50,10 +50,9 @@ removed {
 module "iam" {
   source = "./modules/iam"
 
-  namespace              = local.namespace
-  rds_secret_arn         = one(flatten([for db in data.aws_db_instance.rds : db.master_user_secret[*].secret_arn]))
-  rds_secret_kms_key_arn = one([for key in data.aws_kms_key.rds_master : key.arn if key.key_manager == "CUSTOMER"])
-  app_secret_names       = local.app_secret_names
+  namespace        = local.namespace
+  rds_secret_arn   = one(flatten([for db in data.aws_db_instance.rds : db.master_user_secret[*].secret_arn]))
+  app_secret_names = local.app_secret_names
 }
 
 module "eks" {

@@ -18,16 +18,6 @@ output "eks_node_role_arn" {
   ]
 }
 
-# RDS Proxy의 Secrets Manager 접근용 IAM Role ARN
-output "rds_proxy_role_arn" {
-  description = "IAM role ARN for RDS Proxy"
-  value       = aws_iam_role.rds_proxy.arn
-
-  depends_on = [
-    aws_iam_role_policy_attachment.rds_proxy,
-  ]
-}
-
 # RDS Enhanced Monitoring의 OS 지표 수집용 IAM Role ARN
 output "rds_monitoring_role_arn" {
   description = "IAM role ARN for RDS Enhanced Monitoring"
