@@ -25,6 +25,21 @@ resource "azurerm_network_security_rule" "app_https" {
   destination_port_range      = "443"
 }
 
+# Let's Encrypt HTTP-01 확인용 HTTP 허용
+resource "azurerm_network_security_rule" "app_http" {
+  name                        = "allow-http"
+  resource_group_name         = var.resource_group_name
+  network_security_group_name = azurerm_network_security_group.private_app.name
+  priority                    = 110
+  direction                   = "Inbound"
+  access                      = "Allow"
+  protocol                    = "Tcp"
+  source_address_prefix       = "Internet"
+  source_port_range           = "*"
+  destination_address_prefix  = "*"
+  destination_port_range      = "80"
+}
+
 # 데이터베이스 서브넷용 NSG 생성
 resource "azurerm_network_security_group" "private_db" {
   name                = "${var.namespace}-nsg-private-db"

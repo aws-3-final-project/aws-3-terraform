@@ -18,6 +18,9 @@ module "route53" {
   service_lb_tags = {
     "service.eks.amazonaws.com/stack" = "envoy-gateway-system/envoy-vitapet-vitapet-gw-b4b624eb"
   }
+
+  # Azure LB 고정 IP (azure/infra/network 의 output lb_public_ip_address)
+  azure_lb_ip = "20.214.116.1"
 }
 
 # 서비스 도메인 인증서 (vitapet.site + *.vitapet.site, Route 53 DNS 검증)
