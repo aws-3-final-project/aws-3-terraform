@@ -128,37 +128,6 @@ data "aws_iam_policy_document" "rds_proxy_secrets" {
 }
 
 # Workload
-data "aws_iam_policy_document" "was_assume_role" {
-  statement {
-    effect = "Allow"
-
-    actions = [
-      "sts:AssumeRole",
-      "sts:TagSession",
-    ]
-
-    principals {
-      type        = "Service"
-      identifiers = ["pods.eks.amazonaws.com"]
-    }
-  }
-}
-
-data "aws_iam_policy_document" "was_rds_connect" {
-  count = (
-    can(regex("^prx-[A-Za-z0-9]+$", var.rds_proxy_resource_id)) &&
-    can(regex("^[A-Za-z0-9_.@-]+$", var.rds_db_username))
-  ) ? 1 : 0
-
-  statement {
-    effect  = "Allow"
-    actions = ["rds-db:connect"]
-    resources = [
-      "arn:${data.aws_partition.current.partition}:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.rds_proxy_resource_id}/${var.rds_db_username}",
-    ]
-  }
-}
-
 data "aws_iam_policy_document" "grafana_assume_role" {
   statement {
     effect = "Allow"

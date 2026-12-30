@@ -10,17 +10,11 @@ data "terraform_remote_state" "network" {
   }
 }
 
-# RDS 관리자 시크릿 및 사용자 조회
+# RDS 관리자 시크릿 조회
 data "aws_db_instance" "rds" {
   count = var.lookup_rds_secret ? 1 : 0
 
   db_instance_identifier = "${local.namespace}-rds"
-}
-
-data "aws_db_proxy" "rds_app" {
-  count = var.lookup_rds_proxy ? 1 : 0
-
-  name = local.rds_proxy_name
 }
 
 # RDS 관리자 시크릿 KMS 키 조회
