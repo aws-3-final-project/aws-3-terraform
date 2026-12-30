@@ -24,25 +24,9 @@ output "db_name" {
   value       = aws_db_instance.this.db_name
 }
 
-# RDS Proxy
-output "rds_proxy_name" {
-  description = "RDS Proxy 이름"
-  value       = aws_db_proxy.this.name
-}
-
-output "rds_proxy_arn" {
-  description = "RDS Proxy ARN"
-  value       = aws_db_proxy.this.arn
-}
-
-output "rds_proxy_endpoint" {
-  description = "RDS Proxy 접속 주소"
-  value       = aws_db_proxy.this.endpoint
-}
-
 # Secrets Manager
 output "master_secret_arn" {
-  description = "RDS가 관리하고 Proxy가 사용하는 공용 계정 Secret ARN"
+  description = "RDS가 관리하는 관리자 계정 Secret ARN"
   value       = aws_db_instance.this.master_user_secret[0].secret_arn
 }
 
@@ -50,11 +34,6 @@ output "master_secret_arn" {
 output "rds_security_group_id" {
   description = "RDS Security Group ID"
   value       = aws_security_group.rds.id
-}
-
-output "rds_proxy_security_group_id" {
-  description = "RDS Proxy Security Group ID"
-  value       = aws_security_group.rds-proxy.id
 }
 
 # Subnet Group

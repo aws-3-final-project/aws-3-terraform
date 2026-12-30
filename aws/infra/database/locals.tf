@@ -29,10 +29,5 @@ locals {
     # Availability & Backup
     multi_az       = true
     rds_autobackup = 7
-
-    # RDS Proxy
-    idle_client_timeout          = 1800
-    max_connections_percent      = 80
-    max_idle_connections_percent = 40
   }
 }
