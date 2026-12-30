@@ -30,3 +30,13 @@ resource "aws_route53_record" "apex" {
     evaluate_target_health = true
   }
 }
+
+# DR 연습용 도메인 -> Azure LB. AKS 에서 인증서 발급(HTTP-01)과 TLS 를 시험할 때 사용
+#   Azure LB 는 AWS 리소스가 아니라 Alias 를 쓸 수 없음
+resource "aws_route53_record" "azure" {
+  zone_id = aws_route53_zone.this.zone_id
+  name    = "azure.${var.domain_name}"
+  type    = "A"
+  ttl     = 60
+  records = [var.azure_lb_ip]
+}
