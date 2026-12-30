@@ -35,10 +35,10 @@ resource "azurerm_kubernetes_cluster" "this" {
   # AKS 에 꼭 필요한 시스템 노드. 모니터링도 여기서 실행하므로 전용 taint 를 넣지 않음
   default_node_pool {
     name                        = "system"
-    temporary_name_for_rotation = "systemtmp" # VM 크기를 바꿀 때 잠시 쓰는 이름
+    temporary_name_for_rotation = "systemtmp" # VM 크기나 존을 바꿀 때 잠시 쓰는 이름
     vm_size                     = var.system_node_vm_size
     node_count                  = var.system_node_count
-    zones                       = ["1", "2", "3"]
+    zones                       = ["3"] # 앱 노드는 존 1, 2 (aws-3-deploy 의 cluster-aks)
     vnet_subnet_id              = var.private_app_subnet_id
     node_labels                 = { role = "monitoring" } # 모니터링 Pod 의 nodeSelector 와 같은 값
 
