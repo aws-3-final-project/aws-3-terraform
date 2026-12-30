@@ -10,7 +10,7 @@ aws/
     shared/     ECR, Route 53, ACM, 앱 Secret (Secrets Manager), 관리용 EC2
     network/    VPC, 서브넷, 라우팅, NAT, VPC Endpoint
     platform/   EKS, 노드 IAM (리소스 추가 전)
-    database/   RDS, RDS Proxy (리소스 추가 전)
+    database/   RDS
     monitoring/ 운영 모니터링 (리소스 추가 전)
     backup/     AWS Backup용 IAM Role (Vault, 백업 계획은 추가 전)
     */modules/  위 6개 영역마다 있음. 그 영역에서만 쓰는 리소스 코드
