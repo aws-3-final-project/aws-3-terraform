@@ -6,7 +6,7 @@ variable "namespace" {
 
 # network
 variable "vpc_id" {
-  description = "RDS, RDS Proxy가 생성될 VPC ID"
+  description = "RDS가 생성될 VPC ID"
   type        = string
 }
 
@@ -16,7 +16,7 @@ variable "private_db_subnet_ids" {
 }
 
 variable "private_app_subnet_cidrs" {
-  description = "RDS, RDS Proxy 접근을 허용할 Private app subnet CIDR 목록"
+  description = "RDS 접근을 허용할 Private app subnet CIDR 목록"
   type        = list(string)
 }
 
@@ -68,26 +68,5 @@ variable "multi_az" {
 
 variable "rds_autobackup" {
   description = "RDS 자동 백업 보관 기간(일)"
-  type        = number
-}
-
-# RDS Proxy
-variable "proxy_role_arn" {
-  description = "RDS Proxy에서 사용할 IAM Role ARN"
-  type        = string
-}
-
-variable "idle_client_timeout" {
-  description = "RDS Proxy 유휴 클라이언트 연결 제한 시간(초)"
-  type        = number
-}
-
-variable "max_connections_percent" {
-  description = "RDS Proxy 최대 연결 비율(%)"
-  type        = number
-}
-
-variable "max_idle_connections_percent" {
-  description = "RDS Proxy 최대 유휴 연결 비율(%)"
   type        = number
 }
