@@ -237,6 +237,21 @@ data "aws_iam_policy_document" "external_secrets_read" {
       "arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${name}-??????"
     ]
   }
+
+  # RDS 관리형 Secret 은 ARN 하나만 허용한다 (RDS를 조회하지 않으면 추가하지 않음)
+  dynamic "statement" {
+    for_each = var.rds_secret_arn == null ? [] : [var.rds_secret_arn]
+
+    content {
+      sid    = "RdsMasterSecretRead"
+      effect = "Allow"
+      actions = [
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:DescribeSecret",
+      ]
+      resources = [statement.value]
+    }
+  }
 }
 
 data "aws_iam_policy_document" "loki_assume_role" {

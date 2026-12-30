@@ -32,6 +32,18 @@ resource "aws_vpc_security_group_ingress_rule" "proxy_ingress" {
   description       = "Allow MySQL from app subnet"
 }
 
+# App Subnet CIDR에서 RDS 직접 접근 허용 (WAS가 Proxy 없이 접속)
+resource "aws_vpc_security_group_ingress_rule" "rds_app_ingress" {
+  for_each = toset(var.private_app_subnet_cidrs)
+
+  security_group_id = aws_security_group.rds.id
+  ip_protocol       = "tcp"
+  cidr_ipv4         = each.value
+  from_port         = local.port
+  to_port           = local.port
+  description       = "Allow MySQL from app subnet"
+}
+
 # RDS Proxy -> RDS (Outbound)
 resource "aws_vpc_security_group_egress_rule" "proxy_egress" {
   security_group_id            = aws_security_group.rds-proxy.id

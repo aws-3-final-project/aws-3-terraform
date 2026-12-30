@@ -16,7 +16,7 @@ variable "private_db_subnet_ids" {
 }
 
 variable "private_app_subnet_cidrs" {
-  description = "RDS Proxy 접근을 허용할 Private app subnet CIDR 목록"
+  description = "RDS, RDS Proxy 접근을 허용할 Private app subnet CIDR 목록"
   type        = list(string)
 }
 
