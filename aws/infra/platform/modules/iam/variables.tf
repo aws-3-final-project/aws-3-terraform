@@ -15,20 +15,8 @@ variable "rds_secret_kms_key_arn" {
   default     = null
 }
 
-variable "rds_proxy_resource_id" {
-  description = "WAS의 IAM DB 인증을 허용할 RDS Proxy 리소스 ID"
-  type        = string
-  default     = null
-}
-
 variable "app_secret_names" {
   description = "External Secrets Operator 가 읽을 앱 Secret 이름 목록"
   type        = list(string)
   default     = []
-}
-
-variable "rds_db_username" {
-  description = "WAS가 IAM 인증으로 접속할 데이터베이스 사용자 이름"
-  type        = string
-  default     = null
 }
