@@ -44,7 +44,7 @@ resource "azurerm_storage_management_policy" "dr" {
     enabled = true
 
     filters {
-      blob_types   = ["blockBlob"]
+      blob_types = ["blockBlob"]
       # DataSync가 Azure Cold 계층을 지원하지 않아 수신용 컨테이너에만 적용
       prefix_match = ["${azurerm_storage_container.dr["dr-inbound"].name}/"]
     }
