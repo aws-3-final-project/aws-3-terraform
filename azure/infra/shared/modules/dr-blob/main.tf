@@ -25,7 +25,7 @@ resource "azurerm_storage_account" "dr" {
 }
 
 resource "azurerm_storage_container" "dr" {
-  for_each = toset(["dr-inbound"])
+  for_each = toset(["dr-inbound", "dr-outbound"])
 
   name                  = each.key
   storage_account_id    = azurerm_storage_account.dr.id
@@ -45,7 +45,8 @@ resource "azurerm_storage_management_policy" "dr" {
 
     filters {
       blob_types   = ["blockBlob"]
-      prefix_match = [for container in azurerm_storage_container.dr : "${container.name}/"]
+      # DataSync가 Azure Cold 계층을 지원하지 않아 수신용 컨테이너에만 적용
+      prefix_match = ["${azurerm_storage_container.dr["dr-inbound"].name}/"]
     }
 
     actions {
